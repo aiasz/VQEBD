@@ -22,3 +22,5 @@ Dockerfile text eol=lf
 *.pdf    binary
 *.sqlite binary
 *.parquet binary
+*.npz    binary
+*.qasm3  text eol=lf

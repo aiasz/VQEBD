@@ -12,6 +12,11 @@ A `MINOR` verzió minden lezárt projektfázisnál lép
 ## [Unreleased] — Nem kiadott
 
 ### Hozzáadva
+- **Fázis 12.A-min — a pilot kódja** (2026-12-09; kvóta nélkül, hardveres futtatás nem történt; terv: [`docs/plan/phase_12.md`](docs/plan/phase_12.md) 10. fejezet, K1–K5):
+  - `vqebd.heron_jit` — a Fázis 12 protokollja; a blokk 17 áramköre (saját kiolvasási kalibráció a mérés előtt és után, H₂-mérés Z- és X-bázisban, tükör-áramkör, koherencia-próba); a pár 4 × 4-es kiolvasási mátrixa a gyakoriságokból; energia a bitstring-gyakoriságokból; egzakt (mintavétel nélküli) modellszámítás; az előrejelzés-fájl és a blokk kiértékelése mint ennek és a mért gyakoriságoknak a rögzített függvénye.
+  - `vqebd.git_state` — a commitolt előrejelzés-fájl ellenőrzése `git` program nélkül (a futtató konténerben nincs `git`).
+  - `scripts/run_heron_jit_blocks.py` — blokkfuttató egyetlen Sampler-jobbal: `--dry-run`, 80%-os kvótakapu, beküldés csak commitolt, feltöltött és friss előrejelzés-fájllal, azonnali mentés (gyakoriságok és lövésenkénti bitek), önellenőrzés, a pilot híd-mérése.
+  - Tesztek: konvenció-teszt az Aer saját, qubitenként eltérő és aszimmetrikus kiolvasási hibájával (a felcserélt qubitekkel vagy megfordított iránnyal számoló változat elbukik); zárt hurok „virtuális eszközzel”; az egzakt modell egyezése a Fázis 11 mintavételes modelljével; a futtató védelmei. A tesztek rontásos próbája két gyenge tesztet mutatott ki (az optimális paramétereknél egy hibás inverz is jó eredményt adott) — általános paraméterű esetekkel megerősítve.
 - **Zenodo verzió-DOI a `v1.1.0` kiadáshoz** (2026-11-26): [`10.5281/zenodo.24560414`](https://doi.org/10.5281/zenodo.24560414) a koncepció-DOI [`10.5281/zenodo.23886002`](https://doi.org/10.5281/zenodo.23886002) alatt; beírva a README-be (HU/EN) és a `CITATION.cff`-be. A rekord szerzője csak Kormos Attila, a licenc MIT, a leírás a `CITATION.cff` összefoglalója (az `AI_DISCLOSURE.md`-re hivatkozik).
 - **README: kapcsolati sor** (a szerző kérésére, HU/EN): a fejlécben és a hivatkozási szakaszokban a szerző e-mail-címe.
 
