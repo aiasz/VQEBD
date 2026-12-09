@@ -24,8 +24,10 @@ A `MINOR` verzió minden lezárt projektfázisnál lép
 - Külön, kisebb dashboard-image; a körméret (és CX-szám) tárolása (séma v4); platformonkénti bontás a dashboardon;
   böngészős képernyőképek; telepítés másik gépen vagy VM-en; valódi, független külső telepítési próba.
 - **Fázis 10** — közösségi visszacsatolás (bejelentések, Metriq-beküldés, új ciklusok).
-- **Fázis 12** — terv (javaslatok: TR-F11 20–21.): saját, futás előtti kiolvasási kalibráció, aszimmetrikus kiolvasás a
-  modellben, Pauli-tagonkénti értékek és bitstringek mentése, a T2-érzékenység kezelése.
+- **Fázis 12** — a szerző által 2026-12-09-én jóváhagyott terv: [`docs/plan/phase_12.md`](docs/plan/phase_12.md) (2.0.0).
+  Fő kérdés: a futás előtt, ugyanabban a jobban mért saját kiolvasási kalibrációval a zajmodell megfelel-e a Fázis 11
+  mércéjének (±3,0 mHa mindhárom geometrián); előbb pilot, majd egy 24 blokkos sorozat 2027 januárjától. Emellett:
+  aszimmetrikus kiolvasás a modellben, lövésenkénti bitstringek mentése, koherencia-próba (javaslatok: TR-F11 20–21.).
 
 ---
 

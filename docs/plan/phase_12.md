@@ -1,86 +1,75 @@
-# Fázis 12 — Saját kiolvasási kalibráció és hardveres hibaköltségvetés: felderítő mérés, majd előrejelzési próba (`v1.2.0` terv)
+# Fázis 12 — Saját, futás előtti kiolvasási kalibráció: megjósolja-e így a zajmodell a gépet? (`v1.2.0` terv)
 
 | | |
 |---|---|
 | **Fázis** | 12 *(a Fázis 11 kísérleti ágának folytatása; a mesterterv 10. „közösségi visszacsatolás" fázisától független)* |
-| **Dokumentum-verzió** | 1.0.0 *(a 0.4.0 tartalma, a szerző jóváhagyásával; a 0.1.0 változat megvitatása után átdolgozva, egy második, a tervet nem ismerő iránykeresés után kiegészítve, majd a szerző kérésére végzett harmadik átnézés alapján átdolgozva; a változásokat a 4.1, a 4.3–4.5 és a 15. fejezet írja le)* |
-| **Dátum** | 2026-12-01 *(0.3.0: 2026-11-28)* |
-| **Státusz** | **JÓVÁHAGYVA (2026-12-01, 14. fejezet):** a szerző a 14. fejezet javaslatait elfogadta (a 8. kérdésben az emberi visszajelzés kérését; külső regiszterről külön döntés nem született). Indulhat a 12.A (kód és tesztek, QPU-idő nélkül). Kód még nem készült, hardveres futtatás nem történt, QPU-idő nem fogyott; minden hardveres blokkhoz külön szerzői jóváhagyás kell. A 3. fejezet számai előzetes, kvóta nélküli ellenőrzésekből származnak (a K6 újraszámolja). |
-| **Célverzió** | `v1.2.0` |
+| **Dokumentum-verzió** | 2.0.0 *(a **terv** saját verziószáma, nem a projekté; a jóváhagyott 1.0.0 változat [git: `e46c8e5`] a szerző kérésére végzett negyedik átnézés után egyszerűsítve — a fő kérdés és a szerkezet változott, lásd 4.6 és 15. fejezet)* |
+| **Dátum** | 2026-12-09 *(1.0.0: 2026-12-01)* |
+| **Státusz** | **JÓVÁHAGYVA (2026-12-09).** A szerző az irányról (meglévő repó, `v1.2.0`, egyszerűsített menet) és a 14. fejezet mind a hét kérdéséről döntött; a sorozat méreténél a 24 blokkot választotta. Kód nem készült, hardveres futtatás nem történt, QPU-idő nem fogyott. A jóváhagyás a tervre vonatkozik: minden hardveres blokk előtt külön `--dry-run` és a szerző külön igenje kell. A 3. fejezet számai előzetes, kvóta nélküli ellenőrzésekből származnak. |
+| **Célverzió** | `v1.2.0` *(a kiadott `v1.1.0` — a Fázis 11 — nem változik)* |
 | **Tesztterv** | `TP-F12` *(a 12.A lépésben készül el)* |
 | **Előzmény** | [`phase_11.md`](phase_11.md), [`TR-F11`](../testing/TR-F11_heron_modell.md) (13.6, 17., 18., 20., 21.), `v1.1.0` |
-| **Szerző** | Kormos Attila · Megvalósítás MI-eszközzel: Claude (Anthropic) — az irányt a szerző kérésére (2026-11-27) gondoltuk végig, majd szintén a szerző kérésére az AiaszAI többügynökös MI-rendszerrel vitattuk meg, és a szerző kérésére (2026-11-28) az iránykeresést megismételtük; a szerző kérésére (2026-12-01) az MI a 0.3.0 változatot alaposan átnézte, majd a szerző kérte, hogy a javaslatok alapján, átgondolva dolgozzuk át (4.5); a terv szövegét és az előzetes számításokat az MI készítette, a döntések a szerzőéi (14. fejezet), lásd [`AI_DISCLOSURE.md`](../../AI_DISCLOSURE.md) |
+| **Szerző** | Kormos Attila · Megvalósítás MI-eszközzel: Claude (Anthropic). Az alapötlet — a kiolvasási hibát magunk mérjük meg a futás előtt — a szerző kérdéséből (TR-F11 21.2/7) és az IBM-nek tett jelzésére kapott válaszból ered (1. fejezet). A szerző kérésére az MI az irányt végiggondolta (2026-11-27), az AiaszAI többügynökös MI-rendszerrel kétszer megvitatta (2026-11-27, 11-28), majd kétszer újra átnézte (2026-12-01, 12-09). A 2026-12-09-i átnézést a szerző azzal kérte, hogy a leghasznosabb, legkézzelfoghatóbb irányt kövessük; ő vetette fel azt is, legyen-e ez önálló kutatás, és ő döntött a meglévő repó és az egyszerűsített menet mellett (4.6). A terv szövegét és az előzetes számításokat az MI készítette; lásd [`AI_DISCLOSURE.md`](../../AI_DISCLOSURE.md) |
 
 > **Fontos a tervről.** Ez — a Fázis 11 tervéhez hasonlóan — nem külső regiszterben előre regisztrált protokoll, hanem a
 > repóban, git-időbélyeggel rögzítendő **belső előzetes meghatározás**. Az MI írta; a döntéseket (14. fejezet) a szerző hozza
-> meg. A tervet három MI-ellenőrzés érte: egy független MI-ellenőrző (külön ügynök) újraszámolta a 0.1.0 változat számait, az
-> AiaszAI (más nyelvi modellek) két körben bírálta az irányt, majd egy második iránykeresésben — a terv ismerete
-> nélkül — újra megvizsgálta (4.3); végül a tervet író MI (Claude) új munkamenetben — tehát **nem független** ellenőrzőként —
-> a döntési szabályt a Fázis 11 adataiból vett paraméterekkel szimulálta (4.5). **Mind MI-kimenet, nem emberi szakértői
-> vélemény**; az állításaikat, ahol lehetett, a projekt adataiból, helyi számítással és célzott irodalmi kereséssel
-> ellenőriztük (3. és 4. fejezet).
+> meg. A tervet négy MI-ellenőrzés érte (4. fejezet): egy külön MI-ügynök újraszámolta a 0.1.0 számait; az AiaszAI (más
+> nyelvi modellek) két alkalommal bírálta az irányt; a tervet író MI (Claude) pedig kétszer nézte át újra, szimulációval
+> (2026-12-01, 12-09) — ez utóbbi kettő **nem független** ellenőrzés. **Mind MI-kimenet, nem emberi szakértői vélemény.**
+> A terv fő kérdése a négy kör alatt többször változott; ezt a 4.6 és a 12. fejezet (R18) nyíltan kezeli.
 
 ---
 
 ## 0. Összefoglaló
 
-**A felvetés.** A Fázis 11 a zajmodellt az IBM által **közölt** kalibrációs adatokból építette; ezek a mi mérésünknél
-7–86 órával korábbi állapotot írtak le. A felvetés: ne ezekhez viszonyítsunk, hanem **mérjük meg mi magunk**, amit meg
-tudunk mérni — elsősorban a kiolvasási hibát —, és a modellt ebből építsük.
+**A kérdés egy mondatban.** Ha a kiolvasási hibát **közvetlenül a mérés előtt, ugyanabban a jobban mi magunk mérjük meg** —
+és nem az IBM közölt, órákkal–napokkal korábbi adataiból vesszük —, akkor a kalibrációból épített zajmodell **±3,0 mHa-en
+belül megjósolja-e** a gép nyers H₂-energiahibáját? Ez ugyanaz a mérce, amelyen a Fázis 11 modellje megbukott (H1
+elutasítva), egyetlen változtatással: a modell kiolvasási bemenete saját, friss mérés.
 
-**A megvitatás eredménye: az irány jó, de az első változat fő kérdése túl magától értetődő volt.** Ha a kiolvasási
-mátrixot ugyanabban a jobban mérjük, mint a H₂-energiát, és a modell hibájának 60–75%-a kiolvasás, akkor a modell szinte
-szükségszerűen javul — ezt hat héten át, 20 blokkal bizonyítani keveset érne. Az átdolgozott terv ezért három dolgot
-változtat:
+**Miért ez.** A Fázis 11-ben a modell a 0,735 Å-nél átlagosan +7,7 mHa-rel tért el a géptől. Az utólagos elemzés szerint
+az eltérés nagy része a kiolvasásból jön: ha a modell a gép saját kiolvasási hatását használná, a becsült eltérés +0,6 mHa
+lenne (B7). Ez azonban csak **felső becslés**, a TREX-mérésből visszaszámolva. A Fázis 12 ezt méri meg közvetlenül.
 
-1. **A fő kérdés valódi előrejelzés lesz.** Nem az a kérdés, hogy az *egyidejű* saját mérés jobb-e, hanem hogy a **két
-   nappal korábbi saját kiolvasási mérés, a job előtt fájlba írva,** jobb alap-e, mint a közölt kalibráció legjobb
-   felhasználása. Ennek gyakorlati tétje is van: meddig érvényes egy saját kiolvasási kalibráció, kell-e egyáltalán minden
-   jobba.
-2. **Két szakasz, közte döntési ponttal.** Előbb egy **felderítő** szakasz (pilot, majd 10 blokk, ~3 hét), amely
-   megméri azt, amit a Fázis 11 után csak becsülni tudunk: a blokkok közti valódi szórást, a kiolvasás elmászásának
-   időskáláját és a gép hibájának forrásonkénti bontását. A **megerősítő** szakasz csak akkor indul, ha ezekből előre
-   rögzített képlet szerint legfeljebb 20 blokk elég a hatás ±3,0 mHa pontosságú becsléséhez. A Fázis 11 pilotja egyetlen
-   blokk volt, és a megerősítő mérésről utólag derült ki, hogy kevés hozzá a 8 blokk — ezt a hibát nem ismételjük meg.
-3. **Gazdagabb blokk, ugyanabban a jobban:** minden bitstring mentve, saját kiolvasási kalibráció a mérés előtt és után,
-   tükör-áramkör a kapuzaj közvetlen mérésére, rövid koherencia-próba. Ez egyben a Fázis 11 előre kimondott következő
-   lépése: a reziduumok elemzése (`phase_11.md` 3. fejezet), immár olyan adattal, amelyből a hiba forrása kiolvasható.
+**Hogyan — három lépés.**
 
-**Mibe kerül.** Az 1. szakasz ~417 QPU-s (a pilot ~72 s decemberben, a tíz blokk és a mini-jobok ~345 s januárban), a
-keret legfeljebb ~70%-áig akkor is, ha minden egyetlen 28 napos ablakba esne; a 2. szakasz (ha lesz) blokkonként ~31 s,
-10–20 blokk. Új függőség és környezetváltás nem kell (3. fejezet). Párhuzamosan, QPU-idő nélkül javasolt a lezárt negatív
-eredmény rövid angol összefoglalója és **emberi** visszajelzés kérése (13. fejezet).
+1. **Pilot (P0), minimális kóddal:** egyetlen blokk, ~69 QPU-s. Megmutatja, mennyire tér el a saját kiolvasási mérésünk az
+   IBM közölt adataitól, és tisztázza a technikai kérdéseket (költség, sorrend, időzítés). Az adata a próbába nem számít.
+2. **Egy sorozat, 24 blokk, 2 naponként, 2027 januárjától** *(a blokkszámot a szerző 2026-12-09-én
+   választotta — 14. fejezet, 2. kérdés)*. Egy blokk egyetlen, ~30 másodperces job: saját kiolvasási
+   kalibráció → H₂-mérés → rövid diagnosztika → kalibráció újra. **Minden blokk beleszámít** a próbába. A 10. blokk után
+   egy előre rögzített, csak a szórást néző szabály megállítja a sorozatot, ha a kérdés 24 blokkal sem volna eldönthető.
+3. **Kiértékelés** az előre rögzített szabállyal (H12, 8. fejezet), mellette előre megnevezett leíró eredmények (6. fejezet).
 
-**A második átnézés (2026-11-28).** A szerző kérésére az iránykeresést megismételtük úgy, hogy az AiaszAI **nem látta ezt
-a tervet**, csak a projekt állapotát. A független javaslatok többsége ugyanide jutott (saját, futás előtti kiolvasási
-kalibráció), a fő irány tehát nem változott. Ami változott: (1) az újdonságot **szűkebben** fogalmazzuk meg — az az
-általános állítás, hogy a friss saját mérés többet ér a napi kalibrációnál, az irodalomban ismert (4.4); (2) bekerült egy
-**QPU-idő nélküli előtanulmány** az IBM történeti kalibrációs adataiból (5.4); (3) a blokk elemei lövés- és bizonytalansági
-költségvetést kaptak (5.2); (4) a döntési szabály számítása pontosabb lett (7. fejezet); (5) a kezdés időpontja külön
-döntés lett, mert a későbbi kezdés több keretet és időt ad az emberi visszajelzésre (9.2, 14. fejezet).
+**Mit kapunk a végén.**
 
-**A harmadik átnézés (2026-12-01).** A szerző kérésére a 0.3.0 változatot az MI újra átnézte, és a döntési szabályt a
-Fázis 11 adataiból vett paraméterekkel szimulálta (4.5; E12–E15). A fő irány itt sem változott, de öt dolog igen:
-(1) a 7. fejezet régi szabálya a szimuláció szerint csak ~6–31% eséllyel engedte volna indítani a 2. szakaszt — akkor is,
-ha a valódi hatás a tervezési hatás kétszerese —, ezért a blokkszámot a hatás **becslésének pontossága** határozza meg
-(7. fejezet); (2) az **elsődleges végpont a kiolvasás szintjén** méri az előrejelzést, a H₂-mérés lövészaja nélkül (5.5);
-az energiaszintű kérdés megmarad, rögzített sorrendben másodikként (8.1); (3) a megerősítő kérdés viszonyítási alapja a
-közölt adat **legjobb** felhasználása (aszimmetrikus kiolvasás, MKa), nem a Fázis 11 szimmetrikus modellje; (4) bekerültek
-a **naiv jóslatok** („a gép ma is annyit téved, mint az előző blokkban” — a Fázis 11-ben ez nagyjából olyan jó volt, mint a
-közölt modell, E12) és egy blokkonként **változó ellenőrző áramkör**, amelynél naiv jóslat nincs; (5) az előrejelzéseket már
-az 1. szakaszban is a job előtt commitoljuk, és az adat **feldolgozhatóságát** külön megtervezzük (séma, lapos CSV,
-áramkörök, külön adat-DOI; 5.6). A pilot a 12.A után, decemberben, a sorozat 2027 januárjában (9.2).
+- **A fő számot:** mennyivel tér el a modell a géptől, ha a kiolvasást magunk mérjük — intervallummal, a Fázis 11
+  +7,7 mHa-je mellett —, és az ítéletet: egyenértékű / részben / elutasítva.
+- Mennyire különbözik a saját kiolvasási mérés az IBM közölt adatától.
+- A gép hibájának bontását: mennyi a kiolvasás, mennyi a kapu- és koherenciahiba.
+- Meddig marad érvényes egy saját kiolvasási kalibráció (másodpercek, napok, hetek).
+- Egy receptet (néhány másodperces saját kalibráció a mérés elé) és nyílt, feldolgozható adatot, külön DOI-val.
+
+**Mibe kerül.** A pilot ~69 s; a sorozat 24 × ~30 s, a gördülő keret legfeljebb ~70%-áig. A sorozat vége: 2027 február
+második fele. Új függőség és környezetváltás nem kell (3. fejezet).
+
+**Az esélyekről őszintén.** A szimuláció (E16; durva paraméterekkel) szerint 24 blokkal ~76%, 20 blokkal ~63% az esélye
+az „egyenértékű” ítéletnek — **ha** a Fázis 11 becslései igazak. Ha a modell kapu- és koherenciarésze a becsültnél
+pontatlanabb, az esély 15–25%: akkor az az eredmény, hogy a kiolvasás javítása nem elég. A fő szám és az intervalluma
+mindkét esetben közölhető.
+
+**Mi változott az 1.0.0-hoz képest (4.6).** (1) A fő kérdés újra a szerző eredeti ötlete: a *futás előtti* saját mérés,
+nem a két nappal korábbi; (2) a mérce a gép mért energiája, a Fázis 11 saját küszöbével — az 1.0.0 elsődleges végpontja a
+H₂-mérést nem is használta; (3) két szakasz helyett egy sorozat, amelyben minden blokk számít; (4) a pilot megelőzi a
+kód nagy részét és a befagyasztást; (5) a blokk egyszerűbb (a változó ellenőrző áramkör és a kalibráló mini-jobok
+kimaradtak). Ami az 1.0.0 megerősítő kérdése volt (meddig érvényes egy korábbi saját mérés), az leíró eredményként
+megmarad (F4).
 
 **Közérthetően.** A Fázis 11-ben a kvantumgép „műszerlapjából” (a gyártó korábbi méréseiből) építettünk számítógépes
 másolatot, és azt kérdeztük, megjósolja-e, mennyit téved a valódi gép. Nem sikerült kimutatni, hogy elég jól megjósolná.
-Olyan ez, mint egy mérleg pontatlanságát a régi hitelesítési lapból megmondani. Az új terv két lépése: (1) **próbamérések**
-— minden mérés előtt és után mi magunk teszünk ismert súlyt a mérlegre, és többféle ellenőrző mérést is végzünk, hogy
-lássuk, *miből* adódik a tévedés, és mennyit változik a mérleg egyik napról a másikra; (2) ha a próbamérések szerint a
-kérdés elég pontosan megválaszolható, **igazi jóslat**: a tegnapelőtti saját próbamérésből előre leírjuk, mennyit fog ma
-tévedni a mérleg, és csak utána mérünk. A jóslatot a legegyszerűbb tippel is összevetjük — „ma is annyit téved, mint
-legutóbb” —, mert egy műszerlapnak legalább ennél jobbnak kell lennie; és néha olyan súlyt is teszünk a mérlegre, amilyet
-még sosem, mert ott a „legutóbb” nem segít, csak a jó modell. Három dolgot
-érdemes szem előtt tartani: a kvantumgép továbbra sem „pontos” (nyers hibája a Fázis 11-ben 8–55 mHa volt, a kémiai
+Olyan ez, mint egy mérleg pontatlanságát a régi hitelesítési lapból megmondani. Most minden mérés előtt mi magunk teszünk
+ismert súlyokat a mérlegre, és ebből számoljuk ki, mennyit fog tévedni — a kérdés az, hogy így már eltaláljuk-e. Három
+dolgot érdemes szem előtt tartani: a kvantumgép továbbra sem „pontos” (nyers hibája a Fázis 11-ben 8–55 mHa volt, a kémiai
 pontosság 1,6 mHa) — a kísérlet a *másolatot* teszteli, a mérce a valódi gép, a pontos értéket klasszikus számítás adja; a
 saját próbamérés is géphasználat; és egy gép, egy qubitpár, egy molekula eredménye nem általánosítható.
 
@@ -96,10 +85,12 @@ saját próbamérés is géphasználat; és egy gép, egy qubitpár, egy molekul
 | 2026-11-26 | A jegyzőkönyv a lehetséges következő irányok között elsőként a saját, futás előtti karakterizálást nevezi meg. | TR-F11 20., 21.3 |
 | 2026-11-27 | A szerző kérése: az irányt alaposan végig kell gondolni és meg kell tervezni; majd: az ötletet az AiaszAI-vel is meg kell vitatni, van-e jobb folytatás. | ez a dokumentum |
 | 2026-11-28 | A szerző kérése: az iránykeresést az AiaszAI-vel még egyszer le kell futtatni, és az eredményt újra át kell nézni. | 4.3–4.4 |
+| 2026-12-01 | A szerző kérése: a terv alapos átnézése (jó-e a kutatás folytatásához, hogyan legyen további haszna és feldolgozhatósága); az átdolgozott tervet a szerző jóváhagyta (1.0.0). | 4.5 |
+| 2026-12-09 | A szerző kérése: a jóváhagyott terv újbóli alapos átnézése (van-e benne hiba), és a leghasznosabb, legkézzelfoghatóbb irány kiválasztása; a szerző felvetése: legyen-e önálló kutatás; a szerző döntése: meglévő repó, egyszerűsített menet. | 4.6 |
 
 **Mit jelent pontosan.** A zajmodell bemenete eddig az IBM `backend.properties()` adatai voltak (T1, T2, kiolvasási hiba,
 kapuhibák). A felvetés szerint a bemenet egy része **saját mérés** legyen. Ez három dolgot változtat, és a tervnek ezeket
-szét kell választania: (1) az **időpontot** (órák–napok helyett másodpercek vagy — az előrejelzésnél — két nap); (2) a
+szét kell választania: (1) az **időpontot** (órák–napok helyett másodpercek); (2) a
 **körülményt** (a kiolvasási hibát pontosan úgy mérjük, ahogy a saját áramkörünk kiolvas: ugyanaz a két qubit, egyszerre
 kiolvasva); (3) a **módszert** (saját négy áramkör az IBM kalibrációs eljárása helyett).
 
@@ -132,9 +123,10 @@ felderítők** — okot nem bizonyítanak, de kijelölik, hol érdemes keresni.
 **Mit mond ez együtt.** B6 és B7: a *közölt* adatok jobb felhasználása alig segít, a gép *saját* kiolvasási viselkedése
 viszont — a felső becslés szerint — az eltérés nagy részét megmagyarázná. B7 azonban **csak becslés** (a TREX-ből
 visszaszámolva), és csak az *egyidejű* kiolvasásról szól. Hogy egy *korábbi* saját mérés mennyit ér, arról nincs adat;
-B11 miatt azt sem tudjuk, a gép hibája tagonként miből áll. Ezt a kettőt méri meg az 1. szakasz. B13 pedig figyelmeztet:
-a „jobb a közölt modellnél” gyenge mérce. Ugyanannak az áramkörnek a megismétlésére a modellnek a naiv jóslatot is meg
-kellene vernie; a valódi haszna ott lehet, ahol naiv jóslat nincs — egy korábban le nem futtatott áramkörnél (5.2, F10).
+B11 miatt azt sem tudjuk, a gép hibája tagonként miből áll. Ezt a kettőt méri meg a Fázis 12 (F3, F4). B13 pedig
+figyelmeztet: a „jobb a közölt modellnél” gyenge mérce — ezért a megerősítő kérdés abszolút mérce (8.1), a naiv jóslat
+pedig a leíró összevetés része (F2). A modell valódi haszna ott lehet, ahol naiv jóslat nincs: egy korábban le nem
+futtatott áramkörnél; ez egy későbbi fázis kérdése (4.6).
 
 ---
 
@@ -142,7 +134,12 @@ kellene vernie; a valódi haszna ott lehet, ahol naiv jóslat nincs — egy kor�
 
 A projekt saját konténerében (`vqebd:1.1.0`, hálózat nélkül), a mentett Fázis 11-es adatfájlokból és helyi szimulációból.
 **Előzetes becslések:** eldobható szkriptekből származnak, amelyek nem részei a repónak; a 12.A lépésben tesztelt
-szkriptként bekerülnek (`scripts/heron_jit_power.py`), és az 1. szakasz előtt újraszámoljuk őket.
+szkriptként bekerülnek (`scripts/heron_jit_power.py`), és a befagyasztás előtt újraszámoljuk őket.
+
+**Olvasási útmutató.** Az E1–E15 a terv korábbi változataihoz készült; a szövegükben szereplő „1. szakasz”,
+„2. szakasz”, „7. fejezet szabálya”, „H12a / H12b” és „változó ellenőrző áramkör” az 1.0.0 szerkezetére vonatkozik
+(4.5). A 2.0.0 tervezéséhez az E1–E6, az E9–E13 és az új E16–E17 tartozik; az E14–E15 azt indokolja, miért nem a
+korábbi szerkezet maradt.
 
 | # | Ellenőrzés | Eredmény | Következmény |
 |---|---|---|---|
@@ -168,9 +165,21 @@ Ezek is eldobható szkriptekből származnak; a K6 tesztelt változatba veszi á
 | E14 | Mennyi eséllyel **indítható** a 2. szakasz, és mennyi eséllyel ad választ? Szimuláció: a közölt kiolvasási eltérés N(4,2…6,0; 3,0…4,4) mHa (E13), két nap alatti elmászás 0 / 0,8 / 2,5 / 4,2 mHa (0 / 0,1 / 0,3 / 0,5 százalékpont, E9), kalibrációs zaj 1,6 mHa (E6), kapumodell-eltérés N(0,6; 3,2) (B7, E7), H₂-lövészaj 3,0 mHa (E4); 9 felderítő érték, 6000 ismétlés | **A 0.3.0 szabálya** (energiaszintű végpont, 80%-os erő 3,0 mHa-re a szórás felső határával): indítható 6–31%, indul *és* a (0.3.0-beli) H12 igaz 2–13%. Ugyanez a szabály kiolvasási szintű végponttal: indítható 13–68%. **Pontossági szabállyal és kiolvasási szintű végponttal** (7. fejezet): indítható 54–98%, jellemzően 12–15 blokkal; a kiolvasási kérdés (H12a) igaz 24–73%, az energiaszintű (H12b) 11–50% — a legkisebb értékek a 0,5 százalékpontos elmászásnál, ahol a régi saját mátrix valóban nem jobb | A régi szabály nagy valószínűséggel akkor is „nem indítható”-t adott volna, ha a hatás a tervezési hatás kétszerese — a 7. fejezet ezért pontossági szabályra vált, és a végpont a kiolvasás szintjére kerül (5.5). A paraméterek durvák (E13 felső becslés), a számok csak nagyságrendet mutatnak |
 | E15 | Beszámíthatók-e az 1. szakasz blokkjai a 2. szakasz próbájába („belső pilot”)? Szimuláció: nincs valódi hatás, a blokkszámot a 8 felderítő érték szórásából választjuk, és a 8 érték is a próbába kerül | az elsőfajú hiba 5% helyett 5,5–11% (a valódi szórástól függően; Wilcoxon és t-próba hasonlóan) | Nem számíthatók be — a terv eredeti döntése (6. fejezet) helyes, változatlan |
 
+**A 2.0.0-hoz készült ellenőrzések (2026-12-09, a negyedik átnézés; kvóta nélkül).** Eldobható szkriptből; a K7
+tesztelt változatba veszi át és újraszámolja.
+
+| # | Ellenőrzés | Eredmény | Következmény |
+|---|---|---|---|
+| E16 | Mekkora eséllyel ad „egyenértékű” ítéletet egyetlen, rögzített N blokkos sorozat a Fázis 11 mércéjével (mindhárom geometrián a 90%-os intervallum ±3,0 mHa-en belül)? Szimuláció: az eltérés torzítása a Fázis 11 pontbecslése (+0,57 / +0,16 / −1,20 mHa, B7); szórása a H₂-lövészajból (E4), a saját mátrix zajából (E6, állapotonként 8192 lövés) és a kapu-rész valódi ingadozásából áll (2,8 / 3,1 / 1,3 mHa: a TREX-gép − kiolvasás nélküli modell eltérésének C1–C9 szórása a lövészaj levonása után); a geometriák függetlenek; 20 000 ismétlés | mindhárom geometria (zárójelben a 0,735 Å egyedül): N = 10: 9% (28%); 16: 43% (61%); **20: 63% (74%)**; **24: 76% (82%)**. N = 20-nál más feltevésekkel: torzítás nélkül 72%; kétszeres torzítással 15%; a 0,735 Å-nél +1,5 mHa többlettorzítással 20%; fele akkora kapu-ingadozással 87%, másfélszeressel 26%; kétszeres lövésszámmal 83% | Egy 20–24 blokkos sorozat ~60–75% eséllyel ad „egyenértékű” ítéletet, **ha** a Fázis 11 becslései igazak; ha a modell kapu- és koherenciarésze pontatlanabb, az esély kicsi — akkor az az eredmény. Tíz blokk kevés. A torzítás becslése maga is bizonytalan (kilenc blokkból, ±~1,4 mHa); a számok nagyságrendi tájékoztatások |
+| E17 | Mennyi van ma (2026-12-09) a gördülő keretben? A blokkfájlok dátumaiból becsülve — nem élő lekérdezés | a C1–C4 használata kifutott; bent van a C5–C9 (5 × 39 s ≈ 195 s a 600-ból), amely 12-10, 12-14, 12-20, 12-22 és 12-24 után rendre kifut | A pilot (~69 s) bármikor befér; a januári sorozat üres keretről indul (9.2) |
+
 ---
 
 ## 4. Az irány megvitatása
+
+*A 4.1–4.5 a terv korábbi változatainak története. A bennük lévő fejezet- és eredményhivatkozások (például 5.5,
+7. fejezet, F9–F10, H12a / H12b, 1. és 2. szakasz) az akkori változatra vonatkoznak (1.0.0: git `e46c8e5`). A
+jelenlegi tervet a 4.6 és az 5–14. fejezet írja le.*
 
 ### 4.1 Az első változat (0.1.0) és a bírálata
 
@@ -207,6 +216,9 @@ közöltnél; ±3,0 mHa-en belül van-e az átlagos eltérés); 1 pilot + 20 blo
 | I | A zajmodell **rangsorolási** képessége: megjósolja-e legalább a qubitpárok (vagy beállítások) sorrendjét a H₂-energiahibára *(a második iránykeresés új javaslata, 4.3)* | olcsó (néhány pár, egy geometria); az „egy qubitpár” korlátot is érinti; mindkét kimenetel közölhető | a kalibráció-alapú qubit- és elrendezésválasztás ismert terület (4.4); ha a párok kiolvasási hibája nagyon eltér, a sorrend magától értetődő, ha kevéssé, a blokkok közti szórás (E7) mellett eldönthetetlen; több pár a Fázis 11 szabálya szerint új tanulmány | tartalék; az 5.4 előtanulmány megmutatja, van-e a párok között elég nagy és tartós különbség |
 | J | Többqubites kiolvasási felmérés minden blokkban (közölt ↔ mért kiolvasási hiba 12–16 qubiten, ~+1,3 s blokkonként) | a kiolvasási részre enyhítené az „egy qubitpár” korlátot | sok qubit egyidejű kiolvasása más körülmény, mint a pár mérése (áthallás); a fő kérdéshez nem kell; a blokk már így is széles (4.3) | **nem kerül az 1. szakaszba**; a közölt adatokról az 5.4 ad ingyenes képet |
 | K | A hardveren futó (zárt hurkú) optimalizálás | a VQE „igazi” formája | 15–18 órás sorban állás és 600 s-os keret mellett kivitelezhetetlen; a QPU-optimalizálót a Fázis 11 óta nem használjuk | elvetve |
+
+*A 2.0.0-ban a B irány módosított változata lett a terv (4.6): a kétszakaszos szerkezet megszűnt, az A tartalma
+(hibaköltségvetés, a kalibráció érvényességi ideje) leíró eredményként megmaradt (6. fejezet).*
 
 ### 4.3 A második iránykeresés (2026-11-28)
 
@@ -301,6 +313,49 @@ paraméterekkel (E13) ez túl optimistának bizonyult, és kiderült, hogy a fő
 a 3,0 mHa mint a tervezés léptéke; a 20 blokkos plafon; minden hardveres szabály (blokkonkénti jóváhagyás, szárazfutás,
 80%-os kapu).
 
+### 4.6 A negyedik átnézés és a szerző döntése (2026-12-09)
+
+**Miért és hogyan.** A szerző a jóváhagyott 1.0.0 tervről azt kérte: vizsgáljuk meg alaposan, van-e benne hiba, és
+gondoljuk át, hogyan érdemes továbbhaladni úgy, hogy a leghasznosabb, legkézzelfoghatóbb irányt kövessük. Emlékeztetett
+az alapötletre is: ne a közzétett mérési adatokból dolgozzunk, hanem magunk mérjünk, mielőtt a kísérletet ráfuttatjuk.
+Az átnézést ismét a tervet író MI végezte (**nem független**); a megállapításokat a terv szövegére és egy újabb
+szimulációra (E16) építette.
+
+| # | Megállapítás | Mi lett belőle |
+|---|---|---|
+| 1 | **Az 1.0.0 elsődleges kérdése (H12a) nem használta a H₂-mérést:** csak kiolvasási mátrixokat hasonlított össze, a válaszához a négy kalibráló áramkör is elég lett volna — miközben a blokk lövéseinek 45%-a a H₂-mérésre ment. Ezt a 0.4.0 átdolgozás (4.5) hozta be; a kérdés elvált a kutatás tárgyától (megjósolja-e a modell a gép energiahibáját) | a fő kérdés mércéje újra a gép mért energiája (8. fejezet) |
+| 2 | **A szerző ötlete csak leíró eredmény volt:** a futás előtt mért mátrixot a terv nem tesztelte, csak a két nappal korábbit. Ez a 4.1/1 kifogásból következett („az egyidejű mérés javulása magától értetődő”), de az a kifogás csak a „jobb-e a közölt modellnél” kérdésre igaz. Hogy a modell így **±3 mHa-en belül** eltalálja-e a gépet, az nem magától értetődő: ehhez a kapu- és koherenciarésznek is jónak kell lennie | **H12:** a futás előtti saját méréssel a modell megfelel-e a Fázis 11 mércéjének (8. fejezet) |
+| 3 | **Hetekig tartó kódolás előzte volna meg az első mérést:** minden kód (K1–K11) és a befagyasztás a pilot elé került, miközben a legtöbb bizonytalanságot egyetlen ~30 másodperces job eldönti | a pilot minimális kóddal, a befagyasztás a pilot **után** (5.5, 11. fejezet) |
+| 4 | **A két szakasz eldobta az első tíz blokkot a próbából** (E15 miatt helyesen — de ez 20–40 nap többletet jelentett) | egy rögzített méretű sorozat, minden blokk számít; a vak elköteleződés ellen csak szórást néző megállási szabály a 10. blokk után (7. fejezet) |
+| 5 | Kisebbek: a modell a mérés előtti és utáni kalibrációt összevonta (nem szigorúan „előtte mért”); a koherencia-próba késleltetése is QPU-idő; a H12b a H12a-tól függött | a modell bemenete csak a mérés **előtti** kalibráció (5.3); a blokk egyszerűbb (5.2) |
+
+**A szerző kérdése: legyen-e ez önálló kutatás?** A szerző felvetette, hogy mivel a `v1.1.0` már ki van adva, érdemes-e az
+egészet új kutatásként kezelni. Tudományos értelemben a Fázis 12 új tanulmány (saját kérdés, saját befagyasztott
+protokoll, saját adatkönyvtár és jegyzőkönyv). Külön repó mellett az önálló megjelenés, ellene az szólt, hogy a fő
+eredmény egy összehasonlítás a Fázis 11-gyel (ugyanaz a kód, modell és adat kell hozzá), és hogy a futtató, a kvótakapu, a
+konténer és a tesztek mind megvannak. **A szerző döntése (2026-12-09): a meglévő repó, `v1.2.0` kiadásként;** az adat külön
+Zenodo-rekordot kap (5.6). Önálló repóról vagy cikkről a mérések után is lehet dönteni.
+
+**A szerző döntése a menetről (2026-12-09): az egyszerűsített terv** — pilot előbb, minimális kóddal; utána egyetlen
+sorozat arra a kérdésre, hogy a futás előtt mért saját kiolvasással a modell ±3 mHa-en belül megjósolja-e a gépet.
+
+**Viszony a korábbi változatokhoz — nyíltan.** A 2.0.0 a legelső változat (0.1.0, a 4.2 táblázat B iránya) magjához tér
+vissza: saját mátrix ugyanabból a jobból, egyetlen sorozat, ±3,0 mHa-es egyenértékűség. A közben felhozott kifogásokra így
+felel:
+
+| A 4.1 kifogása | A 2.0.0 válasza |
+|---|---|
+| 1. A „jobb-e a közölt modellnél” kérdés magától értetődő | elfogadva: ez **nem** megerősítő kérdés, csak leíró (F2). A megerősítő kérdés az abszolút mérce (±3,0 mHa), amely nem következik a konstrukcióból |
+| 2. A ±3,0 mHa-es próba alultervezett (20 blokkal 35–90%) | számszerűsítve (E16): 20 blokkal ~63%, 24 blokkal ~76%, ha a Fázis 11 becslései igazak. Ezt **tudatosan vállaljuk**: a korábbi változatok kérdéseinek esélye sem volt jobb (E14: 24–73%, ill. 11–50%), a kérdésük viszont kevésbé volt kézzelfogható. A fő szám és az intervalluma az ítélettől függetlenül közölhető |
+| 3. A blokkok közti szórást nem ismerjük, mégis hat hétre köteleznénk el magunkat | megállási szabály a 10. blokk után, amely csak a szórást nézi (7. fejezet); a pilot előbb fut |
+| 4–8. Gazdagabb blokk, bitstringek, előre rögzítés | megmaradt: tükör-áramkör, koherencia-próba, minden bitstring, a job előtt commitolt előrejelzés-fájl (5.2, 8.2) |
+
+**Ami a korábbi változatokból megmarad:** a naiv jóslatok (E12), az MKa mint a közölt adat legjobb felhasználása, az
+adatcsomag (5.6), a történeti előtanulmány (5.4), az angol összefoglaló és az emberi visszajelzés kérése (13. fejezet).
+**Ami kimarad:** a kétszakaszos szerkezet, a kiolvasási szintű végpont mint megerősítő kérdés (leíróként az F4 része), a
+változó ellenőrző áramkör és a kalibráló mini-jobok — az utóbbi kettő egy későbbi fázis jelöltje (a modell kiterjesztése
+korábban nem futtatott áramkörre, másik qubitpárra).
+
 ---
 
 ## 5. A mérés felépítése
@@ -310,289 +365,244 @@ a 3,0 mHa mint a tervezés léptéke; a 20 blokkos plafon; minden hardveres szab
 | Változatlan | Változik |
 |---|---|
 | eszköz: `ibm_kingston`; fix fizikai qubitpár: **[1, 2]** | a hardveres mérés a **Samplerrel** fut (bitstringek), az energiát magunk számoljuk |
-| molekula és geometriák: H₂, R ∈ {0,735; 1,5; 2,0} Å; ugyanaz az ansatz és θ\* | egy blokk = **egyetlen job** (eddig kettő) |
-| 8192 lövés mérőáramkörönként; ugyanaz a transzpilálás (3-as szint, rögzített seed) | saját kiolvasási kalibráció, tükör-áramkör és koherencia-próba a jobon belül |
-| a blokk a statisztikai egység | a megerősítő kérdés előrejelzés, nem egyenértékűség; a blokkokban nincs TREX-job |
+| molekula és geometriák: H₂, R ∈ {0,735; 1,5; 2,0} Å; ugyanaz az ansatz és θ\* | egy blokk = **egyetlen job** (eddig kettő); a blokkokban nincs TREX-job |
+| 8192 lövés H₂-mérőáramkörönként; ugyanaz a transzpilálás (3-as szint, rögzített seed) | saját kiolvasási kalibráció a jobon belül, a H₂-mérés előtt és után; rövid diagnosztika |
+| a blokk a statisztikai egység; a mérce: geometriánként 90%-os intervallum, δ = 3,0 mHa | a modell kiolvasási bemenete **saját mérés**; a kapu- és koherenciarész közölt adat marad |
 | 80%-os kvótaszabály, élő `usage()` kapu, `--dry-run`, blokkonkénti külön szerzői jóváhagyás, nincs automatikus futtatás, nincs QPU-optimalizáló | a közölt kalibráció frissülésére **nem várunk** (az életkort rögzítjük) |
-| a közölt kalibrációból épített modell mint viszonyítási alap | két szakasz, közte döntési ponttal |
+| a közölt kalibrációból épített modell (MK) mint viszonyítási alap | 24 blokk a Fázis 11 8 blokkja helyett; megállási szabály a 10. blokk után |
 
 ### 5.2 Egy blokk tartalma (egyetlen Sampler-job, a PUB-ok ebben a sorrendben)
 
 | # | Tartalom | Áramkör | Lövés | Mire jó |
 |---|---|---|---|---|
-| 1 | **Kiolvasási kalibráció a mérés előtt:** a pár négy alapállapota (\|00⟩, \|01⟩, \|10⟩, \|11⟩), mindkét qubit egyszerre kiolvasva | 4 | 4 × 4096 | a pár teljes 4 × 4-es kiolvasási mátrixa; a Hartree–Fock-állapot Z-tagjai ingyen (az egyik alapállapot maga a HF-állapot) |
+| 1 | **Kiolvasási kalibráció a mérés előtt:** a pár négy alapállapota (\|00⟩, \|01⟩, \|10⟩, \|11⟩), mindkét qubit egyszerre kiolvasva | 4 | 4 × 8192 | **a modell bemenete:** a pár teljes 4 × 4-es kiolvasási mátrixa, másodpercekkel a H₂-mérés előtt |
 | 2 | **H₂-mérés:** geometriánként a θ\*-beli ansatz Z-bázisban (IZ, ZI, ZZ), majd X-bázisban (XX) | 6 | 6 × 8192 | a nyers energia és a Pauli-tagonkénti értékek |
-| 2b | **Változó ellenőrző áramkör:** az ansatz egy blokkonként más, előre sorsolt paraméterrel (a sorsolás seedje a protokollban rögzül), Z- és X-bázisban; az energia a 0,735 Å-es Hamilton-operátorral | 2 | 2 × 4096 | a modell jóslata egy **korábban nem futtatott** áramkörre — itt a naiv jóslat (B13) nem használható, csak a modell (F10) |
-| 3 | **Tükör-áramkör:** geometriánként az ansatz és az inverze egymás után (kétszer annyi kapu), Z-bázisban | 3 | 3 × 4096 | a kapu- és koherenciazaj közvetlen, a közölt adatoktól független mérése (E10) |
-| 4 | **Koherencia-próba** *(az 1. szakaszban; a szerző döntése, 14. fejezet)*: Hahn-echo két késleltetéssel és egy T1-pont, mindkét qubiten egyszerre | 3 | 3 × 2048 | hihető-e a közölt T1/T2 a mérés idején (B8) |
-| 5 | **Kiolvasási kalibráció a mérés után:** mint az 1. | 4 | 4 × 4096 | a jobon belüli elmászás |
-| | **Összesen** | 22 | **108 544** | ~33 QPU-s (a 4. nélkül 102 400 lövés, ~31 s) |
+| 3 | **Tükör-áramkör:** a 0,735 Å-es ansatz és az inverze egymás után, Z-bázisban | 1 | 4096 | a kapu- és koherenciazaj közvetlen, a közölt adatoktól független jelzése (E10) |
+| 4 | **Koherencia-próba:** egy Hahn-echo-pont és egy T1-pont, mindkét qubiten egyszerre | 2 | 2 × 2048 | hihető-e a közölt T1/T2 a mérés idején (B8) |
+| 5 | **Kiolvasási kalibráció a mérés után:** mint az 1. | 4 | 4 × 2048 | változott-e a kiolvasás a job ~30 másodperce alatt |
+| | **Összesen** | 17 | **98 304** | ~30 QPU-s (a késleltetések miatt néhány tized másodperccel több) |
 
 - **Beállítások:** twirling (kapu és mérés) és dinamikus szétcsatolás kikapcsolva, enyhítés nincs (E2); explicit, a
   blokkfájlba mentve.
-- **Sorrend:** a geometriák sorrendje blokkonként váltakozik (a pilot és a páratlan blokkok: növekvő R; a párosak:
-  csökkenő); egy geometrián belül a Z-bázis az első; a változó ellenőrző áramkör a H₂-mérés után következik.
+- **Sorrend:** a geometriák sorrendje blokkonként váltakozik (a páratlan blokkok: növekvő R; a párosak: csökkenő); egy
+  geometrián belül a Z-bázis az első.
 - **A mérőáramkörök:** a Fázis 11 ISA-áramkörére (ugyanaz a transzpilálás, [1, 2] pár) kerül rá a bázisváltás (az ISA
-  kapukészletében) és a kiolvasás, így az ansatz kapusorozata a Fázis 11-ével azonos. A változó ellenőrző áramkörnél a
-  12.A rögzíti, hogyan marad a kapusorozat szerkezete a θ\*-os áramkörével azonos (a paramétert a már transzpilált
-  áramkörbe kötjük, nem transzpiláljuk újra). A kalibráló áramkörök közvetlenül az
+  kapukészletében) és a kiolvasás, így az ansatz kapusorozata a Fázis 11-ével azonos. A kalibráló áramkörök közvetlenül az
   [1, 2] fizikai qubitekre épülnek. A tükör-áramkörben az ansatz és az inverze között határoló (`barrier`) áll, hogy a
   transzpiler ne egyszerűsítse ki a kettőt. A logikai qubit → fizikai qubit → klasszikus bit hozzárendelést a blokkfájl
   rögzíti.
 - **Beépített önellenőrzés:** mind a nyolc kalibráló áramkörnél a leggyakoribb bitstringnek az előkészített állapotnak
   kell lennie. Ha nem az, az kódhiba vagy elcserélt hozzárendelés jele: a sorozat megáll, a hibát ki kell vizsgálni; a
   gép − modell eltérésre ez a szabály nem néz rá.
-- **Mentés:** minden áramkör nyers bitstring-gyakorisága **és lövésenkénti eredménye** (a Sampler `BitArray`-je változatlanul;
+- **Mentés:** minden áramkör nyers bitstring-gyakorisága és lövésenkénti eredménye (a Sampler `BitArray`-je változatlanul;
   hogy a lövések sorrendje az időrend-e, a szolgáltató nem dokumentálja, ezért elemzést nem ígérünk rá), a végrehajtási
   időszakaszok (`execution_spans`), a job időbélyegei és QPU-ideje, a közölt kalibráció pillanatképe a job előtt és után
-  (`refresh=True`, az irányonkénti `prob_meas0_prep1` / `prob_meas1_prep0` értékekkel) és az életkora, a futtatott
-  áramkörök kivonata (SHA-256) és a job előtt commitolt előrejelzés-fájl commit-azonosítója. A formátumot az 5.6 írja le.
-- **A kiolvasási mátrix összevonása:** a mérés előtti és utáni gyakoriságok egyszerű összege, **feltétel nélkül**.
+  (`refresh=True`, az irányonkénti `prob_meas0_prep1` / `prob_meas1_prep0` értékekkel) és az életkora, a futtatott áramkörök
+  kivonata (SHA-256) és a job előtt commitolt előrejelzés-fájl commit-azonosítója (8.2). A formátumot az 5.6 írja le.
 
-**Lövés- és bizonytalansági költségvetés** — mit vesz az egyes elemekre fordított lövés (a 4.3 visszaegyeztető körének
-kérésére; előzetes számok, a K6 újraszámolja):
+**Lövésköltségvetés** (előzetes számok; a pontos lövésszámokat a pilot mért költsége alapján a befagyasztás rögzíti, 8.4):
 
-| Elem | A blokk lövéseiből | Mit ad | Ha a felére csökkentenénk |
-|---|---|---|---|
-| Kiolvasási kalibráció (előtte + utána, együtt állapotonként 8192) | 30% | a saját mátrixos modell kalibrációs zaja ~1,6 / 0,7 / 0,7 mHa (E6) — a H₂-mérés lövészaja alatt marad | ~2,1 / 1,1 / 0,9 mHa; ~5 s megtakarítás blokkonként, de a jobon belüli elmászás (előtte ↔ utána) mérése is zajosabb |
-| H₂-mérés | 45% | a nyers energia lövészaja 2,99 / 2,42 / 1,67 mHa (E4), a Fázis 11-ével azonos | sérülne a Fázis 11-gyel való összevethetőség |
-| Változó ellenőrző áramkör | 8% | egy blokkban nagyságrendileg ~4 mHa lövészaj (a 8192 lövéses H₂-mérés ~3 mHa-jének ~√2-szerese; a pontos érték a sorsolt paramétertől függ), tíz blokk átlagában ~1,3 mHa | a tíz blokk átlaga ~1,8 mHa-re romlana; ~1,2 s megtakarítás blokkonként |
-| Tükör-áramkör | 11% | a visszatérési hiány standard hibája ~0,17 százalékpont; a kétszeres kapuzaj ≥ 4 standard hibányi jel (E10) | ~0,24 százalékpont; a kétszeres kapuzaj még ~3 standard hibányi |
-| Koherencia-próba | 6% | egy B8-szerű hibás közölt T2 (22 µs a 120–300 µs helyett) egy 20 µs-os echo-ponton ~0,70-es visszatérést jelentene a ~0,92–0,97 helyett, ~0,01-es standard hiba mellett *(analitikus becslés tiszta exponenciális lecsengéssel; a késleltetések a 12.A-ban rögzülnek)* | még bőven elég — **a legkönnyebben csökkenthető elem** |
+| Elem | A blokk lövéseiből | Mit ad |
+|---|---|---|
+| Kalibráció a mérés előtt (állapotonként 8192) | 33% | a modell kalibrációs zaja ~1,6 / 0,7 / 0,7 mHa (E6) — a H₂-mérés lövészaja alatt marad |
+| H₂-mérés | 50% | a nyers energia lövészaja 2,99 / 2,42 / 1,67 mHa (E4), a Fázis 11-ével azonos |
+| Tükör-áramkör | 4% | a visszatérési hiány standard hibája ~0,17 százalékpont; a kétszeres kapuzaj ≥ 4 standard hibányi jel (E10) |
+| Koherencia-próba | 4% | egy B8-szerű hibás közölt T2 (22 µs a 120–300 µs helyett) egy 20 µs-os echo-ponton ~0,70-es visszatérést jelentene a ~0,92–0,97 helyett, ~0,01-es standard hiba mellett *(analitikus becslés; a késleltetéseket a 12.A rögzíti)* |
+| Kalibráció a mérés után (állapotonként 2048) | 8% | mátrixelemenként ~0,27 százalékpont standard hiba egy blokkban; a 24 blokk átlagában ~0,06 százalékpont |
 
-A H₂-mérés a lövések közel felét kapja. Az elsődleges végpont (5.5) zaját a közölt kiolvasási adat blokkonkénti
-ingadozása (E13) és a kalibrációs zaj uralja, az energiaszintűét emellett a H₂-lövészaj és a kapuzaj ingadozása — nem a
-kiegészítő elemek. A tükör-áramkör és a koherencia-próba teljes elhagyása blokkonként ~6 s-ot (17%) takarítana meg — az
-1. szakaszban ez egy-két további blokkra lenne elég —, cserébe elveszne a hibaforrások szétválasztása, amiért a felderítő
-szakasz készül. A 2. szakasz blokkjának tartalmát az 1. szakasz adata alapján véglegesítjük (8.3).
+**Amit megfontoltunk, és nem került be.** A 0,735 Å-es H₂-mérés kétszeres lövésszáma a próba esélyét javítaná (E16), de
+~5 s-mal növelné a blokkot, és így a 2 napos ütem nem férne a 80%-os kvótaszabály alá; ugyanezt a javulást négy további
+blokk adja (7. fejezet). A változó ellenőrző áramkör és a kalibráló mini-jobok (1.0.0) kimaradtak (4.6).
 
 ### 5.3 A modellek
 
 A rövidítésekben **K** = közölt, **S** = saját. Mindegyik ugyanazzal a hardveres számmal áll szemben, blokkonként.
 
-| Modell | Kiolvasás | Kapu- és koherenciarész | Jellege |
-|---|---|---|---|
-| **MK** | közölt, szimmetrikus (átlagos `readout_error`) — a Fázis 11 modellje | közölt | leíró, a Fázis 11-gyel való folytonosság kedvéért; a job előtt kiszámítható |
-| **MKa** | közölt, aszimmetrikus (0→1 és 1→0 külön), a két qubit mátrixának szorzata | közölt | **a megerősítő kérdés viszonyítási alapja** (8.1): a közölt adat legjobb felhasználása; a job előtt kiszámítható |
-| **MSf** | saját, qubitenkénti mátrixok szorzata, **ugyanabból** a jobból | közölt | leíró, utólagos |
-| **MS** | saját, a pár 4 × 4-es mátrixa, **ugyanabból** a jobból | közölt | leíró, utólagos (a 4.1/1 miatt nem bizonyíték) |
-| **MS-előző** | saját 4 × 4-es mátrix az **előző blokkból** (~2 nappal korábbi) | közölt | **előrejelzés**: a job előtt kiszámítható — a 2. szakasz vizsgált modellje |
-| **MS-fix** | mint az MS | közölt, de rögzített (az 1. szakasz előtti napé) | leíró érzékenységi változat (B8, B9) |
-| **N-előző** | — | — | **naiv:** a gép előző blokkbeli nyers hibája ugyanarra az áramkörre (perzisztencia); a job előtt ismert; leíró |
-| **N-átlag** | — | — | **naiv:** a gép eddigi blokkjainak átlagos nyers hibája; a job előtt ismert; leíró |
+| Modell | Kiolvasás | Jellege |
+|---|---|---|
+| **MS-előtte** | saját 4 × 4-es mátrix **ugyanannak a jobnak a mérés előtti kalibrációjából** | **a H12 modellje** (8. fejezet) |
+| **MK** | közölt, szimmetrikus (átlagos `readout_error`) — a Fázis 11 modellje | viszonyítási alap, leíró; a job előtt kiszámítható |
+| **MKa** | közölt, aszimmetrikus (0→1 és 1→0 külön), a két qubit mátrixának szorzata | leíró: a közölt adat legjobb felhasználása; a job előtt kiszámítható |
+| **MS-együtt** | saját mátrix a mérés előtti és utáni kalibráció összegéből | leíró |
+| **MSf** | saját, qubitenkénti mátrixok szorzata (korreláció nélkül), a mérés előtti kalibrációból | leíró: számít-e a két qubit kiolvasásának korrelációja |
+| **MS-k** | saját mátrix a k-val korábbi blokkból (2k nappal korábbi) | leíró: meddig érvényes egy saját kalibráció (F4) |
+| **MS-fix** | mint az MS-előtte, de a kapu- és koherenciarész rögzített (a sorozat előtti napé) | leíró érzékenységi változat (B8, B9) |
+| **N-előző, N-átlag** | — | naiv jóslat: a gép előző blokkbeli, ill. eddigi átlagos nyers hibája (E12); leíró |
 
-- Az MK → MKa és az MSf → MS lépés egyetlen dolgot változtat (aszimmetria, ill. korreláció). Az MKa → MSf lépés hármat
-  egyszerre (időpont, körülmény, módszer); ebből az **időpontot** az MS ↔ MS-előző összevetés választja le.
-- **A naiv jóslatok** (E12) csak a már futtatott áramkörökre léteznek; a változó ellenőrző áramkörre (5.2, 2b) nincs naiv
-  jóslat, ott csak a modellek versenyeznek (F10). Az első blokkban (J1) az N-előző a pilotból jön, az N-átlag a J2-től
-  értelmes.
+- **A kapu- és koherenciarész** minden modellben közölt adat: a **beküldés előtti** pillanatkép (`refresh=True`). Ebből a
+  job előtt kiszámítható a mérőáramkörök kiolvasás előtti kimeneti eloszlása; ez az előrejelzés-fájlba kerül (8.2). Leíró
+  változatként a job futásának kezdetekor (`running`) érvényes közölt kalibrációval is számolunk (a történeti
+  lekérdezésből; a Fázis 11-ben ez mind a kilenc blokknál 0,00 mHa eltéréssel adta vissza a modellt, TR-F11 21.1).
 - **Számítás:** a modellek **egzakt** (mintavétel nélküli) számítások: a kapuzajt tartalmazó, kiolvasási hiba nélküli
   zajmodellből (`NoiseModel.from_backend(…, readout_error=False)`, sűrűségmátrix-szimuláció) kapott kimeneti
   valószínűségekre alkalmazzuk a kiolvasási mátrixot, és ebből számoljuk az energiát; a bázisváltó kapuk a modellben is
   zajosak. Az MK egzakt változatát a 12.A-ban összevetjük a Fázis 11 mintavételes útvonalával (AC-12.1). A **hardveres
   energia** a mért gyakoriságokból ugyanazzal a képlettel adódik (II, IZ, ZI, ZZ, XX). A saját mátrix inverzével a mérés
-  **enyhíthető** is; ez választja szét a gép hibáját kiolvasási és kapu- + koherenciarészre.
-- **Melyik közölt kalibráció számít:** a leíró (utólagos) modelleknél az, amely a job futásának kezdetekor (`running`)
-  érvényes volt, a történeti lekérdezésből (a Fázis 11-ben ez mind a kilenc blokknál 0,00 mHa eltéréssel adta vissza a
-  modellt, TR-F11 21.1). Az **előrejelzéseknél** (8. fejezet) értelemszerűen a beküldés előtti pillanatkép.
+  **enyhíthető** is; ez választja szét a gép hibáját kiolvasási és kapu- + koherenciarészre (F3).
+- **Miért csak a mérés előtti kalibráció a H12 modelljében:** a kérdés az, mit ér a *futás előtti* saját mérés. A mérés
+  utáni kalibráció ellenőrzés (változott-e a kiolvasás a job alatt), nem bemenet.
 
-### 5.4 Előtanulmány a történeti kalibrációs adatokból (QPU-idő nélkül)
+### 5.4 Előtanulmány a történeti kalibrációs adatokból (QPU-idő nélkül, nem feltétele a pilotnak)
 
 Az IBM a korábbi kalibrációkat is visszaadja (`backend.properties(datetime=…)`, csak olvasás — a Fázis 11 életkor-elemzése
-már így készült: `scripts/heron_calibration_age.py`). Ebből **0 QPU-s** költséggel, a 12.A lépésben elkészíthető az
-`ibm_kingston` közölt kiolvasási, T1- és T2-adatainak idősora (például az elmúlt 60–90 napra, minden qubitre):
+már így készült: `scripts/heron_calibration_age.py`). Ebből **0 QPU-s** költséggel elkészíthető az `ibm_kingston` közölt
+kiolvasási, T1- és T2-adatainak idősora (például az elmúlt 60–90 napra, minden qubitre):
 
 | Kérdés | Mire használjuk |
 |---|---|
-| Mennyit változik a **közölt** kiolvasási hiba (irányonként) egyik kalibrációról a másikra, és 2, 4, 8 nap alatt? | előzetes nagyságrend az F3-hoz és az E9-hez: néhány tized százalékpont, vagy több? |
+| Mennyit változik a **közölt** kiolvasási hiba (irányonként) egyik kalibrációról a másikra, és 2, 4, 8 nap alatt? | előzetes nagyságrend az F4-hez és az E9-hez |
 | Milyen gyakran marad el a frissítés (mint 2026-11-12 és 11-22 között), és a gép mely részét érinti? | mire számítsunk a közölt kalibráció életkoránál (9.2) |
-| Mennyire tipikus az [1, 2] pár a gép többi párjához képest (kiolvasási hiba, aszimmetria, ingadozás)? | az „egy qubitpár” korlát (R14) pontosabb megfogalmazása; a 4.2 G és I irány megalapozása |
+| Mennyire tipikus az [1, 2] pár a gép többi párjához képest (kiolvasási hiba, aszimmetria, ingadozás)? | az „egy qubitpár” korlát (R14) pontosabb megfogalmazása; egy későbbi, másik párra kiterjesztő fázis megalapozása |
 | Milyen gyakoriak a B8-szerű, irreális közölt T1/T2 értékek? | az MS-fix változat és a koherencia-próba indokoltsága |
 
-**Mire nem jó.** A közölt adat a gyártó eljárásának eredménye, nem a gép viselkedése a mi mérésünk alatt — éppen ez a
-Fázis 11 tanulsága (B3, B4). Az előtanulmány ezért a saját mérést **nem helyettesíti**, a 7. fejezet szabályába nem számít
-bele, és megerősítő állítás nem épül rá; leíró eredményként kerül a `TR-F12`-be. Hálózati hozzáférést és az IBM-fiókot
-igényli, ezért a szerző jóváhagyásával fut. Hogy a szolgáltató milyen régre ad vissza adatot, azt a futtatás deríti ki.
+A közölt adat a gyártó eljárásának eredménye, nem a gép viselkedése a mi mérésünk alatt — éppen ez a Fázis 11 tanulsága
+(B3, B4). Az előtanulmány ezért a saját mérést **nem helyettesíti**, a H12-be nem számít bele, és megerősítő állítás nem
+épül rá; leíró eredményként kerül a `TR-F12`-be. Hálózati hozzáférést és az IBM-fiókot igényli, ezért a szerző
+jóváhagyásával fut; a pilotot nem tartja fel.
 
-### 5.5 Az elsődleges végpont: a kiolvasási szintű előrejelzési hiba
+### 5.5 A pilot (P0)
 
-Az MKa és az MS-előző **csak a kiolvasási mátrixban** különbözik, a kapu- és koherenciarészük ugyanaz. Az összevetésük ezért
-a kiolvasás szintjén is elvégezhető, a H₂-mérés lövészaja és a kapuzaj ingadozása nélkül:
+**Tartalma:** egy teljes blokk (5.2) **és a híd-mérés:** a Fázis 11 két jobja (Estimator nyers + TREX) ugyanarra a három
+geometriára, közvetlenül a Sampler-job után.
 
-- p_g: a kapu- és koherenciarész egzakt kimeneti eloszlása (a kiolvasás előtt) a g geometria mérőáramköreire, a job
-  futásakor érvényes közölt kapuadatokból (5.3); E_g(M): az energia, ha erre az M kiolvasási mátrixot alkalmazzuk.
-- **M_ma:** a jobon belüli saját kalibráció (előtte + utána, összevonva) — ez a viszonyítási pont. **M_Ka:** a beküldés
-  előtti közölt, aszimmetrikus mátrix. **M_előző:** az előző blokk saját mátrixa.
-- e_K = E_g(M_Ka) − E_g(M_ma); e_S = E_g(M_előző) − E_g(M_ma).
-- **d_RO = \|e_K\| − \|e_S\|** (mHa) a 0,735 Å-nél; pozitív, ha a két nappal korábbi saját mátrix áll közelebb a maihoz.
+**Mire jó:**
 
-A d_RO zaját a két saját mátrix kalibrációs zaja (~1,6 mHa, E6) és a közölt adat blokkonkénti ingadozása (E13) adja; a
-H₂-mérés lövészaja nem kerül bele. A két jóslat (M_Ka és M_előző) a job előtt ismert, és az előrejelzés-fájlba kerül (8.2).
+| Kérdés | Mit dönt el |
+|---|---|
+| Mennyire tér el a saját kiolvasási mátrix az IBM közölt adatától (irányonként)? | a felvetés első közvetlen ellenőrzése — egy blokkból is ~0,1 százalékpont pontossággal |
+| Mibe kerül egy lövés a Samplerrel, és a késleltetések mennyit adnak hozzá? | a blokk végleges lövésszámai (8.4) |
+| A job belső sorrendje ellenőrizhető-e az `execution_spans` alapján? | valóban a H₂-mérés **előtt** fut-e az 1. tétel (R1) |
+| Elfogadja-e a szolgáltató a késleltető utasítást és a tükör-áramkört? | marad-e a 3–4. tétel (R7) |
+| Ugyanazt méri-e a Sampler, mint a Fázis 11 „nyers” Estimatora; és a saját mátrixos enyhítés, mint a TREX? | összevethetők-e a Fázis 11 és a Fázis 12 számai (híd-mérés, leíró; a különbség standard hibája ~4 mHa a 0,735 Å-nél) |
 
-- **Érzékenységi változat (leíró):** ugyanez p_g helyett az ideális (zajmentes) eloszlással. Ha a két változat lényegesen
-  eltér, a kapumodell befolyásolja a végpontot — ezt közöljük.
-- **Korlát — körkörösség (R18):** a mai mátrixot ugyanazokkal a kalibráló áramkörökkel mérjük, mint az előzőt, ezért a
-  saját mátrix az időtől függetlenül is előnyben van (ugyanaz az eljárás, ugyanaz a körülmény). A d_RO tehát azt méri,
-  hogy a két nap elmászás felemészti-e ezt az előnyt — a gyakorlati kérdés (meddig használható egy saját kiolvasási
-  kalibráció) éppen ez. Azt viszont nem mutatja meg, hogy a gép tényleges H₂-energiáját is jobban jósolja-e, és azt sem,
-  ha a kiolvasás nem írható le klasszikus mátrixszal (R4). Ezt a második, energiaszintű kérdés vizsgálja (H12b, 8.1),
-  amely a gép mért energiájához mér, tehát nem körkörös.
+**Mire nem jó, és mit nem változtathat.** A pilot egyetlen blokk: a gép − modell eltérése (±~4,5 mHa zajjal) semmit nem
+dönt el. A pilot adata a H12 próbájába **nem számít bele**. A pilot után a befagyasztásig csak a 8.4 technikai elemei
+véglegesíthetők; a kérdés, a mérce, a modell és a blokkszám nem — akármit mutat a pilot gép − modell eltérése (R11).
+Ha a híd-mérés valamelyik Estimator-jobja a Sampler-job vége után több mint 10 perccel indul, „nem egyidejű” jelöléssel
+közöljük, és nem ismételjük meg.
 
 ### 5.6 Adatcsomag és feldolgozhatóság
 
 Az adat akkor hasznos tovább, ha a projekt kódja és a magyar jegyzőkönyvek nélkül is érthető és újraelemezhető. A Fázis 11
-adatánál ez nem teljesül: a blokkfájlok sémája nincs leírva, a futtatott áramkörök nincsenek mentve, a jegyzőkönyvek csak
-magyarul vannak. A Fázis 12 adatkönyvtára (`docs/figures/data/f12/`) ezért a következőket kapja:
+adatánál ez nem teljesül: a blokkfájlok sémája nincs leírva (a [`04_data_schema.md`](../04_data_schema.md) csak az
+SQLite-táblát írja le), a futtatott áramkörök nincsenek mentve, a jegyzőkönyvek csak magyarul vannak. A Fázis 12
+adatkönyvtára (`docs/figures/data/f12/`) ezért a következőket kapja:
 
 | Elem | Tartalom | Mire jó |
 |---|---|---|
 | **Séma** | JSON Schema a blokkfájlokhoz (`schema/block.schema.json`) és angol mezőleírás mértékegységekkel (`SCHEMA.md`); `schema_version` minden fájlban | gépi ellenőrzés; aki a kódot nem ismeri, az is tudja, mi a mező |
-| **Lövésenkénti adat** | áramkörönként a Sampler `BitArray`-je tömörítve (`jN_shots.npz`); a gyakoriságok a blokkfájlban is | bármilyen későbbi elemzés (például korreláció, jobon belüli időbeli változás, ha a sorrend időrend) |
+| **Lövésenkénti adat** | áramkörönként a Sampler `BitArray`-je tömörítve (`jN_shots.npz`); a gyakoriságok a blokkfájlban is | bármilyen későbbi elemzés |
 | **Áramkörök** | a futtatott ISA-áramkörök egyszer, a protokoll mellett (QPY és OpenQASM 3), SHA-256 kivonattal; a blokkfájl a kivonatot rögzíti | más szoftverrel is újraszimulálható; igazolható, hogy minden blokk ugyanazt futtatta |
-| **Előrejelzés-fájlok** | blokkonként a job előtt commitolt jóslatok (8.2) | az előrejelzés időbélyege a git-történetből ellenőrizhető |
+| **Előrejelzés-fájlok** | blokkonként a job előtt commitolt adatok (8.2) | az időbélyeg a git-történetből ellenőrizhető |
 | **Lapos CSV** | `f12_counts.csv` (blokk, áramkör, szerep, geometria, bázis, bitstring, darab), `f12_energies.csv` (blokk, geometria, modell vagy mérés, érték mHa-ben), `f12_calibration.csv` (saját és közölt kiolvasási, T1-, T2- és kapuadatok, időbélyeggel) | táblázatkezelővel, R-rel, bármivel elemezhető; a teszt az energiákat a CSV-ből is visszaszámolja |
 | **A Fázis 11 adata** | a `b0.json` és a `c*.json` sémája utólag leírva (angolul), és ugyanilyen CSV-export — a Fázis 11 fájljai nem módosulnak | a kiadott `v1.1.0` adat is feldolgozható lesz |
-| **Közzététel** | angol `README` az adatkönyvtárban; a `v1.2.0` kiadással **külön Zenodo-adatrekord** (saját DOI), a szoftverrekordra hivatkozva; az adat licence a szerző döntése (14. fejezet) | az adat önállóan idézhető és megtalálható |
+| **Közzététel** | angol `README` az adatkönyvtárban; a `v1.2.0` kiadással **külön Zenodo-adatrekord** (saját DOI, CC BY 4.0 — a szerző 2026-12-01-i döntése), a szoftverrekordra hivatkozva | az adat önállóan idézhető és megtalálható |
 
 ---
 
-## 6. 1. szakasz — felderítő mérés (pilot + 10 blokk)
+## 6. Előre megnevezett leíró eredmények
 
-**Döntési szabály nincs, megerősítő állítás nem születik.** A szakasz célja, hogy a 2. szakasz megtervezhető legyen, és
-hogy elvégezze a Fázis 11 után esedékes reziduum-elemzést. A fishing-veszély ellen a közlendő eredmények **előre
-felsorolva** (mind a `TR-F12`-be kerül, akármit mutat):
+A H12-n (8. fejezet) kívül megerősítő állítás nem születik. A fishing-veszély ellen a közlendő leíró eredmények **előre
+felsorolva** — mind a `TR-F12`-be kerül, akármit mutat:
 
 | # | Előre megnevezett leíró eredmény | Mit tudunk meg belőle |
 |---|---|---|
-| F1 | **Hibaköltségvetés a hardveren**, geometriánként és Pauli-tagonként: nyers hiba = kiolvasási rész (nyers − saját mátrixszal enyhített) + kapu- és koherenciarész (enyhített − ideális); mindkettő a modell megfelelő részével összevetve | hol tér el a gép a modelltől: a kiolvasásban, a kapuzajban, vagy máshol (B3, B11); és mennyire viszi közel a pontos értékhez a hardvert önmagában a saját mátrixos kiolvasási enyhítés (a ±3,0 mHa-hez és az 1,6 mHa-hez mérve) |
-| F2 | A **saját és a közölt** kiolvasási hiba összevetése, irányonként, a közölt adat életkorának függvényében | mennyire tér el a „műszerlap” attól, amit a gép a mi mérésünk alatt csinál — a felvetés közvetlen ellenőrzése |
-| F3 | A kiolvasási mátrix **elmászása**: jobon belül (előtte ↔ utána), órák alatt (kalibráló mini-jobok, 9.1), 2, 4, 6 … nap alatt; mHa-ra átszámítva (E9) | meddig érvényes egy saját kiolvasási kalibráció |
-| F4 | A **modell-létra** reziduumai (MK, MKa, MSf, MS, MS-előző, MS-fix) és a **naiv jóslatoké** (N-előző, N-átlag): átlag, négyzetes középhiba, blokkonkénti értékek; az energiaszintű páros különbségek \|gép − MKa\| − \|gép − MS-előző\| és \|gép − MK\| − \|gép − MS-előző\| | megveri-e a modell a naiv jóslatot (B13); a H12b végpontjának szórása |
+| F1 | A **saját és a közölt** kiolvasási hiba összevetése, irányonként, a közölt adat életkorának függvényében | mennyire tér el a „műszerlap” attól, amit a gép a mi mérésünk alatt csinál |
+| F2 | A **modell-létra:** a gép − modell eltérés (átlag, 90%-os intervallum, szórás, négyzetes középhiba, a ±3,0 mHa-en belüli blokkok aránya) az MK, MKa, MSf, MS-előtte, MS-együtt, MS-fix modellre és a naiv jóslatokra — a Fázis 11 számai mellett | mennyit javít a saját mérés a közölt adathoz képest; megveri-e a modell a naiv jóslatot (B13) |
+| F3 | **Hibaköltségvetés a hardveren**, geometriánként és Pauli-tagonként: nyers hiba = kiolvasási rész (nyers − saját mátrixszal enyhített) + kapu- és koherenciarész (enyhített − ideális); mindkettő a modell megfelelő részével összevetve | hol tér el a gép a modelltől (B3, B11); és mennyire viszi közel a pontos értékhez a hardvert önmagában a saját mátrixos enyhítés |
+| F4 | **Meddig érvényes egy saját kalibráció:** a kiolvasási mátrix változása a jobon belül (előtte ↔ utána) és 2, 4, … 46 nap távolságban (minden blokkpárból); az MS-k modellek eltérése a géptől a mátrix korának függvényében, mHa-ben | elég-e naponta, hetente kalibrálni, vagy minden jobba kell — az 1.0.0 megerősítő kérdése, itt leíróként |
 | F5 | **Tükör-áramkör:** a mért visszatérési hiány (saját mátrixszal korrigálva) a modell jóslata mellett; a **koherencia-próba** a közölt T1/T2 mellett | hihető-e a modell kapu- és koherenciarésze a mérés idején (B8) |
-| F6 | **Szórás-felbontás:** lövészaj (a gyakoriságokból számítva) ↔ kalibrációs zaj ↔ blokkok közti valódi eltérés | mi korlátozza a pontosságot: a lövésszám vagy a gép |
-| F7 | A reziduumok **időbeli lefutása** (sorozatábra, elsőrendű autokorreláció) | függetlenek-e a blokkok (a Fázis 11 nem vizsgálta, TR-F11 18.12) |
-| F8 | **Híd-mérés** (csak a pilotban): Sampler nyers ↔ Estimator nyers; saját mátrixos enyhítés ↔ TREX | összevethetők-e a Fázis 11 és a Fázis 12 számai |
-| F9 | **Az elsődleges végpont becslése:** a d_RO (5.5) blokkonként, átlaga és mediánja 95%-os intervallummal (J2…J10); mellette az ideális eloszlású érzékenységi változat | a 2. szakasz blokkszáma (7. fejezet); **próbát nem végzünk** |
-| F10 | **Le nem futtatott áramkör:** a változó ellenőrző áramkör (5.2, 2b) energiahibája a gépen, az MK, MKa és MS-előző jóslata mellett | mire jó a modell ott, ahol naiv jóslat nincs — a zajmodell tényleges felhasználási helyzete |
+| F6 | **Szórás-felbontás és időbeli lefutás:** lövészaj ↔ kalibrációs zaj ↔ blokkok közti valódi eltérés; sorozatábra, elsőrendű autokorreláció | mi korlátozza a pontosságot; függetlenek-e a blokkok (a Fázis 11 nem vizsgálta, TR-F11 18.12) |
+| F7 | **Híd-mérés** (csak a pilotban): Sampler nyers ↔ Estimator nyers; saját mátrixos enyhítés ↔ TREX | összevethetők-e a Fázis 11 és a Fázis 12 számai |
+| F8 | A H12 eredménye a legfeljebb 48 órás közölt kalibrációjú blokkokra külön (a Fázis 11 2026-11-19-i életkor-definíciójával), és a `running` időpontbeli kalibrációval számolva | érzékeny-e az eredmény a közölt kapuadatok korára |
 
-- **A pilot külön áll** (P0, a 12.A után, decemberben); a sorozat (J1…J10) 2027 januárjában indul (9.2). A J1 „előző”
-  mátrixa ezért a hetekkel korábbi pilotmátrix: a J1 előrejelzése **hosszú késleltetésű** adatpont az F3-hoz, a 7. fejezet
-  szabályába nem számít. A kétnapos d_RO értékek a J2…J10 blokkokból jönnek (9 érték).
-- **Az előrejelzések már itt is rögzítettek:** minden blokk előtt a 8.2 szerint fájlba írva és commitolva (MK, MKa,
-  MS-előző, N-előző, N-átlag; a változó áramkörre az MK, az MKa és az MS-előző). Így az 1. szakasz akkor is valódi,
-  időbélyeges előrejelzési adatot ad, ha a 2. szakasz nem indul.
-- A blokkok 2 naponként követik egymást, így a tíz blokk több IBM-kalibrációs ciklust fog át.
-- **Nincs kizárás:** minden blokk, amelynek a jobja lefutott és az adata mentve van, szerepel az eredményekben. Blokk csak
-  akkor ismételhető, ha **nincs adata** (megszakadt, lemondott vagy hibás job; a naplóját megőrizzük, mint a C6-nál).
-- Az 1. szakasz adata a 2. szakasz megerősítő próbájába **nem számít bele** (E15: beszámítva az elsőfajú hiba 5% helyett
-  5,5–11% lenne).
+- **Nincs kizárás:** minden blokk, amelynek a jobja lefutott és az adata mentve van, szerepel az eredményekben és a H12
+  próbájában. Blokk csak akkor ismételhető, ha **nincs adata** (megszakadt, lemondott vagy hibás job; a naplóját megőrizzük,
+  mint a C6-nál).
+- A blokkok 2 naponként követik egymást, így a sorozat sok IBM-kalibrációs ciklust fog át.
 
 ---
 
-## 7. Döntési pont — előre rögzített szabály
+## 7. A sorozat mérete és a megállási szabály
 
-Az 1. szakasz után a `TR-F12` első része elkészül, és az alábbi, **most rögzített** szabály dönt arról, indítható-e
-megerősítő szakasz, és hány blokkal.
+1. **A blokkszám rögzített: N = 24.** *(A szerző döntése, 2026-12-09; az iránydöntéskor még 20 blokk szerepelt. A szimuláció szerint 24
+   blokkal ~76%, 20 blokkal ~63% az „egyenértékű” ítélet esélye, ha a Fázis 11 becslései igazak; a négy további blokk 8 nap
+   és ~120 QPU-s. Lásd 14. fejezet, 2. kérdés.)* A blokkszám köztes eredmény alapján **nem nő**.
+2. **Egyetlen közbenső pillantás a 10. blokk után, csak a szórásra.** Geometriánként s a gép − MS-előtte eltérések
+   korrigált tapasztalati szórása az első 10 blokkban; s_U = 1,29 · s a 80%-os egyoldali felső konfidenciahatára
+   (s · √(9 / χ²), ahol χ² a 9 szabadsági fokú khi-négyzet-eloszlás 20%-os kvantilise).
+3. **Megállás:** ha **bármelyik** geometrián t(0,95; N − 1) · s_U / √N > 3,0 mHa — azaz a végső 90%-os intervallum fél
+   szélessége a szórás felső határával számolva nagyobb volna a küszöbnél, tehát az intervallum a ±3,0 mHa-be elvileg sem
+   férhet bele. N = 24-nél ez s_U > 8,6 mHa, vagyis s > 6,6 mHa (N = 20-nál s > 6,0 mHa). Ekkor a sorozat megáll, a H12
+   ítélete „nem igazolható”, az eredmények leíróként közölve; a folytatásról a szerző új döntést hoz (további blokk csak
+   kiegészítő lehet, mint a C9).
+4. **Mi nem számít a megállásba:** az eltérések átlaga és előjele. A sorozat sem kedvező, sem kedvezőtlen átlag miatt nem
+   áll meg és nem rövidül.
+5. **Miért szabályos ez:** a blokkszám előre rögzített, a megállás pedig csak *meghiúsulást* mondhat ki, „egyenértékű”
+   ítéletet nem — ezért a téves „egyenértékű” ítélet esélye nem nőhet (szemben azzal, amikor a blokkszámot a köztes
+   szórásból választjuk, E15).
+6. **Ha a sorozat külső okból N blokk előtt véget ér** (az eszköz megszűnik vagy tartósan áll): legalább 16 blokkal a H12
+   a meglévő blokkokon kiértékelendő; kevesebbel csak leíró közlés.
 
-1. **A végpont:** a 0,735 Å-nél blokkonként a d_RO (5.5; mHa); pozitív, ha a két nappal korábbi saját mátrix áll
-   közelebb a maihoz. A J2…J10 blokkokból 9 érték lesz; a J1 (a pilothoz mért, hosszú késleltetésű) értéke nem számít.
-2. **A szórás:** a d_RO értékek szórásának **80%-os egyoldali felső konfidenciahatára** (s_U), nem a pontbecslés
-   (9 értéknél a becsült szórás ~1,32-szerese).
-3. **A megkívánt pontosság:** a 2. szakaszban a d_RO átlagára adott 95%-os intervallum fél szélessége, s_U-val számolva,
-   legfeljebb **Δ = 3,0 mHa** legyen — ennél pontatlanabb becslés a Fázis 11 ±3,0 mHa-es küszöbe mellett a modell
-   megítélésén nem tudna változtatni. *(Választás, nem mért érték; a szerző döntése, 14. fejezet.)*
-4. **A blokkszám:** N a legkisebb n, amelyre t(0,975; n − 1) · s_U / √n ≤ 3,0 mHa (a Student-eloszlás kvantilisével), **legalább 10**:
-
-   | s_U (mHa) | ≤ 4,0 | 4,5 | 5,0 | 5,5 | 6,0 | 6,4 | > 6,4 |
-   |---|---|---|---|---|---|---|---|
-   | Blokkszám | 10 | 12 | 14 | 16 | 18 | 20 | nem indul |
-
-5. **A plafon: 20 blokk.** Ha 20 blokk sem elég, **megerősítő szakasz nem indul**: az 1. szakasz eredménye leíróként
-   közölve, a folytatásról (például a 4.2 C vagy G iránya) a szerző új döntést hoz.
-6. **Mi nem számít a döntésbe:** az, hogy az 1. szakaszban a d_RO vagy az energiaszintű d átlaga mekkora vagy milyen
-   előjelű. A megerősítő szakasz akkor is indítható, ha az előjel kedvezőtlen (akkor a próba ezt fogja kimutatni), és akkor
-   sem „spórolható meg”, ha kedvező.
-7. **A számítás pontosan:** s a d_RO értékek korrigált tapasztalati szórása (n − 1-gyel osztva); s_U = s · √((n − 1) / χ²),
-   ahol χ² az n − 1 szabadsági fokú khi-négyzet-eloszlás 20%-os kvantilise (n = 9-nél a szorzó 1,32). Minden blokk számít,
-   amelynek adata van (6. fejezet); kiugró érték miatt blokk nem hagyható ki. A másik két geometria, az energiaszintű d és
-   a Pauli-tagonkénti értékek a döntésbe nem számítanak bele.
-8. **Ha 9-nél kevesebb d_RO érték van** (például az eszköz leállása miatt): legalább 6 értékkel a szabály ugyanígy
-   alkalmazandó (a szorzó ekkor nagyobb: n = 6-nál 1,46); 6-nál kevesebbel megerősítő szakasz nem indul.
-
-**Miért pontossági és nem erőszabály (változás a 0.3.0-hoz képest).** A 0.3.0 szabálya 80%-os erőt kívánt *éppen a
-3,0 mHa-es* hatásra, a szórás felső határával. A közölt kiolvasási adat blokkonként ~4 mHa-t ingadozik (E13), ezért ez
-jellemzően 25–55 blokkot kívánt volna, és a szabály a szimulációban akkor is jellemzően „nem indítható”-t adott, ha a valódi hatás
-ennek kétszerese volt (E14). Az új szabály azt kérdezi, amire mindig van értelmes válasz: **elég pontosan becsüljük-e meg
-a hatást**. Ára: éppen a 3,0 mHa-es hatásra a próba ereje (ha indul) csak ~55–80%, a szórástól függően; 4,5 mHa-es hatásra
-~85–99%, 6 mHa-esre ~97–100% (szimuláció, 3–5 mHa-es szórással; a várható hatás 4–6 mHa, E13). Hogy a Wilcoxon-próba mit dönt, az a hatás nagyságától függ; a hatás becslése és intervalluma (8.1) mindenképp
-közölve lesz. A régi szabály alternatívaként a 14. fejezetben marad.
-
-**Őszintén a kilátásokról.** A szimuláció (E14; durva, a Fázis 11-ből vett paraméterekkel) szerint az új szabállyal a
-2. szakasz az esetek ~54–98%-ában indítható, jellemzően 12–15 blokkal; a H12a az esetek ~24–73%-ában igazolódik — a
-legkevésbé akkor, ha a kiolvasás két nap alatt ~0,5 százalékpontot mászik el, de akkor éppen ez a válasz. Az
-energiaszintű H12b esélye kisebb (~11–50%). Ha a szabály mégis „nem indítható”-t ad, az sem kudarc: a felderítő szakasz
-akkor is megadja a hibaköltségvetést (F1–F10), amely megmondja, merre érdemes továbbmenni.
+**Mire számítunk.** A Fázis 11 alapján a várható szórás ~4,4 / 4,0 / 2,3 mHa (0,735 / 1,5 / 2,0 Å); a megállási küszöb
+a legnagyobbnak is kb. másfélszerese. A szabály tehát csak akkor lép életbe, ha a gép a Fázis 11-nél lényegesen szeszélyesebb.
 
 ---
 
-## 8. 2. szakasz — megerősítő előrejelzési próba (keret)
+## 8. A megerősítő kérdés
 
-A 2. szakasz **új, külön befagyasztott protokollt** kap (`protocol-f12b-frozen`) az 1. szakasz után; itt a kerete rögzül,
-hogy az 1. szakasz eredménye ne alakíthassa a kérdést.
-
-### 8.1 A megerősítő kérdések (rögzített sorrendben)
+### 8.1 H12
 
 | | |
 |---|---|
-| **H12a (elsődleges)** | A **két nappal korábbi saját kiolvasási mátrix** (MS-előző) jellemzően közelebb áll-e a mai saját mátrixhoz — a H₂-energiára gyakorolt hatásában mérve —, mint a közölt, aszimmetrikus kiolvasási adat (MKa)? **Végpont:** d_RO (5.5), a 0,735 Å-nél |
-| **H12b (másodlagos)** | A job előtt rögzített MS-előző előrejelzés jellemzően pontosabb-e a **nyers hardveres energiahibára**, mint az ugyancsak a job előtt rögzített MKa? **Végpont:** d_E = \|gép − MKa\| − \|gép − MS-előző\| (mHa), a 0,735 Å-nél. **Csak akkor értékeljük megerősítő módon, ha a H12a igaz** (rögzített sorrendű tesztelés: így a két kérdés együtt is legfeljebb 5% eséllyel ad téves állítást) |
-| **Döntési szabály** (mindkettőre) | **Igaz**, ha a Wilcoxon-féle előjeles rangpróba (egzakt, kétoldali, α = 0,05) szignifikáns **és** a végpont mediánja pozitív. **Fordítva igaz** (a közölt adat a jobb), ha szignifikáns és a medián negatív. **Egyébként eldöntetlen.** |
-| **Blokkszám** | a 7. fejezet szabálya szerint, 10–20; a befagyasztáskor rögzül, köztes eredmény alapján nem változik |
-| **Értelmezési sáv** | a hatás nagysága (a végpont átlaga, 95%-os intervallummal) a próba mellett közölve; 1,6 mHa (a kémiai pontosság) alatti átlagos javulás „kimutatható, de gyakorlatilag kicsi” |
+| **H12** | A kalibrációból épített modell, ha a kiolvasási mátrixát **ugyanannak a jobnak a mérés előtti saját kalibrációjából** kapja (MS-előtte), megjósolja a gép **nyers** H₂-energiahibáját |
+| **Végpont** | geometriánként Δ_g = ⟨gép_nyers − MS-előtte⟩ a sorozat blokkjain át, 90%-os t-intervallummal (TOST) |
+| **Döntési szabály** | **Egyenértékű**, ha mindhárom geometriára a 90%-os intervallum ⊂ [−3,0; +3,0] mHa. **Részben:** ha kettőre. **Elutasítva:** egyébként. *(Szó szerint a Fázis 11 H1 szabálya, `phase_11.md` 3. fejezet.)* |
+| **Blokkszám** | rögzített (7. fejezet) |
+| **Mellette közölve** | az eltérés szórása, négyzetes középhibája, a ±3,0 mHa-en belüli blokkok aránya és a legnagyobb blokkonkénti eltérés — mert az ítélet az *átlagos* eltérésről szól, egyetlen blokk ennél jóval többet tévedhet |
 
-- **Miért a 0,735 Å:** az egyensúlyi geometria, a Fázis 11 legnagyobb eltérésének helye, és itt a legérzékenyebb az
-  energia a kiolvasásra. A másik két geometria ugyanígy kiszámítva, **leíróként** szerepel.
-- **Miért két kérdés, ebben a sorrendben:** a H12a tiszta, de részben körkörös (5.5); a H12b a gép mért energiájához mér,
-  de zajosabb (E14). Ha a H12a nem igaz (eldöntetlen vagy fordítva), a H12b-t csak leíróan közöljük.
-- **Miért az MKa a viszonyítási alap:** a közölt adat legjobb felhasználásával szemben kell nyerni, nem a Fázis 11
-  szimmetrikus modelljével. Az MK ↔ MS-előző összevetés (a 0.3.0 H12-je) leíróan, a folytonosság kedvéért szerepel.
-- **A naiv jóslatok** (N-előző, N-átlag) a H12b mellett leíróan: megveri-e az MS-előző a „legutóbbi érték” tippet.
-- **Miért rangpróba:** a különbségek eloszlása ferde (egy C1-szerű blokk uralja az átlagot, E8). Ára: a *tipikus*
-  blokkról szól, egy ritka nagy tévedést nem büntet — ezért az átlag és a blokkonkénti legnagyobb eltérés is a jelentés része.
-- **A ±3,0 mHa-es egyenértékűség nem megerősítő kérdés** (4.1/2), de leíróan közöljük: a 90%-os intervallumot, a reziduum
-  négyzetes középértékét és a ±3,0 mHa-en belüli blokkok arányát, mindegyik modellre.
+- **Miért ez a mérce:** ugyanaz, amelyen a Fázis 11 modellje megbukott; így a két fázis közvetlenül összevethető, és a
+  küszöböt nem most választjuk.
+- **Miért nem magától értetődő:** az egyenértékűséghez nem elég, hogy a kiolvasási rész jó legyen — a közölt adatból
+  épített kapu- és koherenciarésznek is el kell találnia a gépet. A Fázis 11 erre csak felső becslést adott (B7), és a
+  0,735 Å-nél az sem fért bele a küszöbbe.
+- **Ami nem megerősítő kérdés:** az, hogy az MS-előtte *jobb-e* az MK-nál vagy az MKa-nál (ez várható, 4.1/1), és hogy
+  megveri-e a naiv jóslatot. Mindkettő leíróként szerepel (F2).
 
-### 8.2 Az előrejelzés rögzítése (minden blokk előtt)
+### 8.2 Mi rögzül a job előtt
 
-1. A szárazfutás (0 QPU-s) kiszámítja az előrejelzéseket: az MK-t és az MKa-t a friss közölt kalibrációból
-   (`refresh=True`), az MS-előzőt az előző blokk mentett saját mátrixából és ugyanabból a közölt kapu- és
-   koherenciaadatból, a naiv jóslatokat (N-előző, N-átlag) a korábbi blokkfájlokból; a változó ellenőrző áramkörre az MK,
-   az MKa és az MS-előző jóslatát. A fájlba a d_RO két jóslata (M_Ka és M_előző) is bekerül. **Ez az 1. szakaszban is így
-   megy** (6. fejezet), nemcsak a 2.-ban.
-2. Az előrejelzés fájlba kerül, és **commitolva van a beküldés előtt**; a futtató a commit azonosítóját a blokkfájlba írja,
-   és megtagadja a beküldést, ha az előrejelzés-fájl nincs commitolva vagy módosult.
-3. A szerző jóváhagyása után indul a job. Ha a job órákig sorban áll, az előrejelzés nem frissül (ez a valóság része;
-   a várakozási idő rögzítve).
+Az MS-előtte kiolvasási bemenete a jobon belül keletkezik, ezért az előrejelzés nem egyetlen, előre leírható szám. A
+kutatói szabadságot ehelyett ez zárja ki:
 
-### 8.3 Amit az 1. szakasz után, a befagyasztáskor kell véglegesíteni
+1. A szárazfutás (0 QPU-s) a beküldés előtti közölt kalibrációból (`refresh=True`) kiszámítja minden mérőáramkör
+   **kiolvasás előtti kimeneti eloszlását**, és az MK, az MKa és a naiv jóslatok előrejelzését.
+2. Ez az **előrejelzés-fájlba** kerül, és **commitolva van a beküldés előtt**; a futtató a commit azonosítóját a
+   blokkfájlba írja, és megtagadja a beküldést, ha a fájl nincs commitolva vagy módosult.
+3. Az MS-előtte értéke ezután a commitolt eloszlás és a jobban mért kalibrációs gyakoriságok **rögzített, szabad paraméter
+   nélküli függvénye**; a számító kód a befagyasztott protokoll része (`protocol-f12-frozen`).
+4. A szerző jóváhagyása után indul a job. Ha a job órákig sorban áll, a kapu- és koherenciarész nem frissül (ez a valóság
+   része; a várakozási idő rögzítve). A saját kiolvasási kalibráció ettől független: az mindig a H₂-mérés előtti
+   másodpercekben készül.
 
-- **Adatminőségi kapu** (előre kimondott, a gép − modell eltéréstől független bukási feltétel): például a mérés előtti és
-  utáni kiolvasási mátrix megengedett legnagyobb eltérése, vagy a tükör-áramkör megengedett legnagyobb visszatérési
-  hiánya. A határokat az 1. szakasz eloszlásaiból kell megadni; a kapun elbukó blokk „technikailag érvénytelen”, és
-  **pótolható**. Ha az 1. szakasz szerint ilyen kapura nincs szükség, nem lesz — akkor minden blokk számít.
-- A blokk tartalma (a koherencia-próba marad-e), a pontos lövésszámok és a költség.
-- Az „előző blokk” megengedett legnagyobb kora (ha egy blokk csúszik).
-
-### 8.4 A döntés következménye (előre kimondva)
+### 8.3 A döntés következménye (előre kimondva)
 
 | Eredmény | Jelentés | Következő lépés |
 |---|---|---|
-| **H12a és H12b igaz** | ezen az eszközön, qubitpáron és időszakban egy két nappal korábbi saját kiolvasási mérés jellemzően jobb alapot ad a modellnek, mint a közölt kalibráció — a kiolvasás szintjén és a gép energiájának jóslásában is | a kapu- és koherenciarész vizsgálata (F5, F10 alapján), majd — külön protokollal — nagyobb áramkör (4.2 D) |
-| **Csak a H12a igaz** | a régi saját mátrix jobban leírja a mai kiolvasást, de ez a gép energiahibájának jóslásán nem mutatható ki: a kapu- és koherenciarész, vagy a nem klasszikus kiolvasás (R4) a szűk keresztmetszet | az F1, F5 és F10 alapján a modell kapu- és koherenciarésze |
-| **A H12a eldöntetlen** | a különbség ekkora mintán nem mutatható ki | közölve; a hatás becslése és intervalluma megmondja, mekkora minta kellene |
-| **A H12a fordítva igaz** | a kiolvasás két nap alatt annyit mászik, hogy a régi saját mérés rosszabb a közöltnél | **negatív eredmény, közlendő**; az F3 időskálája megmondja, milyen friss kalibráció kellene (például aznapi) |
+| **Egyenértékű** | ezen az eszközön, qubitpáron és időszakban a kalibrációból épített modell, futás előtti saját kiolvasási méréssel, ±3,0 mHa-en belül megjósolja a gép nyers H₂-energiahibáját | külön protokollal: kiterjesztés korábban nem futtatott áramkörre, másik qubitpárra, majd nagyobb áramkörre (4.2 D, G) |
+| **Részben** | két geometrián igen, egyen nem | közölve; az F3 és az F5 megmutatja, melyik hibaforrás marad |
+| **Elutasítva / nem igazolható** | a kiolvasás saját mérése nem elég: a modell kapu- és koherenciarésze (vagy a kiolvasás nem klasszikus viselkedése, R4) is eltér a géptől, vagy a gép túl szeszélyes | **negatív eredmény, közlendő**; a hibaköltségvetés (F3) megmondja, merre érdemes továbbmenni |
 
-A küszöb, a végpont és a blokkszám a mérés ismeretében nem módosítható; bármely további blokk csak kiegészítő (mint a C9).
+A küszöb, a végpont, a modell és a blokkszám a mérés ismeretében nem módosítható; bármely további blokk csak kiegészítő
+(mint a C9). A Fázis 11 eredménye változatlanul közölve marad.
+
+### 8.4 Amit a pilot után, a befagyasztáskor kell véglegesíteni — és csak ezt
+
+- a blokk elemeinek pontos lövésszámai a mért költség alapján (például a mérés utáni kalibráció 2048 vagy 4096 lövéssel),
+  úgy, hogy a 2 napos ütem a 80%-os szabály alatt maradjon;
+- a koherencia-próba késleltetései; ha a szolgáltató a késleltetést vagy a tükör-áramkört nem fogadja el, a tétel kimarad;
+- **ha a job belső sorrendje nem ellenőrizhető** (R1): a H12 modellje a mérés előtti és utáni kalibráció összegéből számolt
+  mátrixot használja (MS-együtt) — ezt a befagyasztás rögzíti, a sorozat előtt;
+- kódhiba javítása (például ha az önellenőrzés elbukik, vagy a mentés hiányos).
 
 ---
 
@@ -602,39 +612,29 @@ A küszöb, a végpont és a blokkszám a mérés ismeretében nem módosíthat�
 
 | Egység | Tartalom | Költség (becslés) |
 |---|---|---|
-| **Pilot (P0)** | egy teljes blokk (5.2) **+ híd-mérés:** a Fázis 11 két jobja (Estimator nyers 15 s + TREX 24 s) ugyanarra a három geometriára | 33 + 39 = **72 s** |
-| **Felderítő blokk (J1…J10)** | egy blokk (5.2) | 108 544 × 0,305 ms = **33 s** |
-| **Kalibráló mini-job** *(3 alkalommal; a szerző döntése)* | csak a négy kalibráló áramkör, egy blokk után 6–10 órával | 16 384 lövés = **5 s** |
-| **Megerősítő blokk (2. szakasz)** | a blokk a koherencia-próba nélkül *(véglegesítés: 8.3)* | 102 400 lövés ≈ **31 s** |
+| **Pilot (P0)** | egy blokk (5.2) + híd-mérés (Estimator nyers 15 s + TREX 24 s) | 30 + 39 = **~69 s** |
+| **Sorozatblokk (J1…J24)** | egy blokk (5.2) | 98 304 × 0,305 ms = **~30 s** |
 
-- A **híd-mérés** csak leíró, elfogadási küszöb nélkül; egyetlen blokkból durva ellenőrzés (a különbség standard hibája
-  ~4 mHa a 0,735 Å-nél). Sorrend: a Sampler-job, utána az Estimator nyers, végül a TREX. Ha valamelyik Estimator-job a
-  Sampler-job vége után több mint 10 perccel indul, „nem egyidejű” jelöléssel közöljük, és **nem ismételjük meg**.
-- A kapu a becslés 1,25-szörösével számol (mint a Fázis 11-ben). Ha a pilot a lövésenkénti költséget > 20%-kal eltérőnek
-  méri, a táblázatot a J1 előtt újraszámoljuk; ha így nem fér a 80%-os szabály alá, a blokkok távolságát növeljük.
+A kapu a becslés 1,25-szörösével számol (mint a Fázis 11-ben). Ha a pilot a lövésenkénti költséget > 20%-kal eltérőnek
+méri, a lövésszámokat a befagyasztás előtt újraszámoljuk (8.4).
 
 ### 9.2 Ütemezés
 
 | Lépés | Mikor (javaslat) | QPU |
 |---|---|---|
-| 12.A: kód, tesztek, `TP-F12`, adatséma, angol összefoglaló (13. fejezet); az előtanulmány (5.4) | 2026 december | 0 s |
-| `protocol-f12a-frozen`, majd **P0** (pilot + híd-mérés) | a 12.A elkészülte után, decemberben; a pontos nap a szerző döntése | ~72 s |
-| a pilot kiértékelése; csak technikai eltérések (11. fejezet) | a pilot után | 0 s |
-| **J1 … J10**, 2 naponként; kalibráló mini-job a J2, a J4 és a J6 után | 2027 január elejétől; a 2026-12-24 és 2027-01-01 közötti ünnepi időszakban nem indul blokk | 10 × ~33 s + 3 × 5 s |
+| 12.A-min: a pilothoz szükséges kód és tesztek (10. fejezet) | 2026 december | 0 s |
+| **P0** (pilot + híd-mérés) | amint a 12.A-min kész; a pontos nap a szerző döntése | ~69 s |
+| 12.A-teljes: elemző kód, adatcsomag; a pilot kiértékelése; `protocol-f12-frozen` | a pilot után | 0 s |
+| **J1 … J24**, 2 naponként | 2027 január első hetétől (például 01-05 → 02-20); a 2026-12-24 és 2027-01-01 közötti ünnepi időszakban nem indul blokk | 24 × ~30 s |
+| közbenső pillantás a szórásra (7. fejezet) | a J10 után (például 01-23) | 0 s |
+| `TR-F12`, `v1.2.0`, adatrekord | a sorozat után | 0 s |
 
-- **A keret.** 2026-12-24-re a Fázis 11 használata teljesen kifut a gördülő keretből. A pilot (~72 s) a januári sorozat
-  közepére szintén kifut (28 nappal a futása után). A legrosszabb esetben, ha a pilot, a tíz blokk és a mini-jobok egyetlen
-  28 napos ablakba esnének: 72 + 330 + 15 = **417 s (70%)**; a blokkonkénti kapu a J10 előtt legfeljebb
-  384 + 1,25 × 33 ≈ 425 s-mal számol — a 480 s alatt. **A tényleges kapu mindig az élő `service.usage()`**, nem ez a számítás.
-- **Ára a különválasztásnak:** a J1 előrejelzése hetes késleltetésű (6. fejezet) — ez az F3-nak hasznos adatpont, a
-  7. fejezet szabályából pedig kimarad. Cserébe a pilot tanulságai (technikai eltérések) a sorozat előtt beépíthetők, a
-  szerzőnek nem kell az ünnepek alatt kétnaponta jóváhagyni, és van idő emberi visszajelzést kérni (13. fejezet).
-- **A 2. szakasz** (ha indul): N (10–20) blokk × ~31 s, 2 naponként; állandósult állapotban 14 blokk × 31 s = 434 s
-  (72%) a gördülő 28 napban, a kapu a 14. blokk előtt 403 + 1,25 × 31 ≈ 442 s-mal számol. A kezdetén az 1. szakasz
-  maradéka még a keretben lehet, ezért az indulás időpontját az élő kapu határozza meg.
+- **A keret.** Ma (2026-12-09) a Fázis 11 használatából becsülve ~195 s van a gördülő keretben, és 12-24-re teljesen
+  kifut (E17). A sorozat állandósult állapotában 14 blokk esik egy 28 napos ablakba: 14 × 30 = 420 s (70%); a blokkonkénti
+  kapu a legszorosabb ponton 13 × 30 + 1,25 × 30 ≈ 428 s-mal számol — a 480 s alatt. **A tényleges kapu mindig az élő
+  `service.usage()`**, nem ez a számítás.
 - **A közölt kalibrációra nem várunk** (a Fázis 11-ben a C7 négy napot várt, mert a pár adatait tíz napig nem mérték
-  újra): az életkort rögzítjük. Ára: az MK és az MKa régebbi közölt adatból is épülhet; ezért az eredményeket a legfeljebb 48 órás
-  közölt kalibrációjú blokkokra külön is közöljük (a Fázis 11 2026-11-19-i életkor-definíciójával).
+  újra): az életkort rögzítjük, és az eredményt a legfeljebb 48 órás közölt kalibrációjú blokkokra külön is közöljük (F8).
 - A Fázis 11 többi szabálya változatlan: minden blokk előtt friss `--dry-run` és a szerző külön jóváhagyása; nincs
   automatikus futtatás (ADR-0008); megszakadt blokkot nem „fejezünk be”, hanem újra futtatjuk; kimaradt blokkot aznap
   nem pótolunk, az ütem tolódik; ha az `ibm_kingston` megszűnik, másik eszközre nem váltunk; a QPU-optimalizálót nem
@@ -642,24 +642,30 @@ A küszöb, a végpont és a blokkszám a mérés ismeretében nem módosíthat�
 
 ---
 
-## 10. Szükséges kódváltozások (kvóta nélkül, 12.A)
+## 10. Szükséges kódváltozások (kvóta nélkül)
 
 A Fázis 11 kódja, adatai és befagyasztott protokollja **nem módosul**; a Fázis 12 külön modulokat, protokollt és
 adatkönyvtárat (`docs/figures/data/f12/`) kap.
 
+**12.A-min — a pilot előtt:**
+
 | # | Változás | Megjegyzés |
 |---|---|---|
-| K1 | `vqebd.heron_jit` — a protokoll (ujjlenyomat a meglévő `protocol_fingerprint`-tel); a kalibráló, a tükör-, a koherencia- és a változó ellenőrző áramkörök (a sorsolás seedje a protokollban); a kiolvasási mátrix becslése a gyakoriságokból | tiszta függvények, hardver nélkül tesztelhetők |
-| K2 | Energia a bitstring-gyakoriságokból (Z- és X-bázisú tagcsoportok, a fizikai qubitekre leképezve), Pauli-tagonkénti értékek, a saját mátrixszal enyhített energia; a kiolvasási szintű végpont (d_RO, 5.5) és az ideális eloszlású érzékenységi változata | **konvenció-teszt:** a teljes Sampler-út egy olyan Aer-szimulátoron, amelynek a két qubitje eltérő és aszimmetrikus kiolvasási hibát kap az Aer saját `ReadoutError`-jával — a qubitek felcserélése vagy a mátrix megfordítása (0→1 ↔ 1→0) néhány mHa-t tolna a modellen, és egy közös konvenciójú zárt hurok nem venné észre |
-| K3 | Az egzakt modellszámítás és a modellek (5.3), a naiv jóslatokkal (N-előző, N-átlag) | teszt: az egzakt MK mintavételi hibán belül egyezik a Fázis 11 mintavételes MK-jával |
-| K4 | `scripts/run_heron_jit_blocks.py` — blokkfuttató a `run_heron_blocks.py` mintájára: egyetlen Sampler-job, `--dry-run`, kvótakapu, `FROZEN`-ellenőrzés, felülírás-tilalom, azonnali és atomi mentés (a lövésenkénti `BitArray` is), a végleges QPU-idő megvárása; a pilot híd-mérése; a kalibráló mini-job; az önellenőrzés (5.2); **mindkét szakaszban** az előrejelzés-fájl megírása a szárazfutásban, és a beküldés megtagadása, ha nincs commitolva vagy módosult (8.2) | a Fázis 11-ben megtanult védelmek (TR-F11 14.3, 22.) öröklődnek |
-| K5 | `vqebd.heron_jit_analysis` + `scripts/analyze_heron_jit.py` — az F1–F10 táblázatai; a 7. fejezet pontossági szabálya; a 2. szakasz rögzített sorrendű próbája (H12a → H12b) | **a mérések előtt megírva, szintetikus adaton tesztelve**; a meglévő `tost_equivalence` a leíró intervallumokhoz újrahasználva |
-| K6 | `scripts/heron_jit_power.py` — a 3. és a 7. fejezet számításai (E1–E15, köztük a döntési szabály szimulációja) reprodukálható, tesztelt formában | az 1. szakasz előtt újrafuttatva; az eltéréseket a terv javítja |
-| K7 | Zárt hurkú teszt „virtuális eszközzel” (ismert kiolvasási mátrix, elmászás, korreláció, ismert kapuzaj a tükör-áramkörhöz) | az E5, E9, E10 tesztelt változata |
-| K8 | `TP-F12`; README / CHANGELOG / mesterterv; a szakirodalmi pozicionálás kiegészítése (a 4.4 művei a `gen_references.py`-on át; a kiolvasási kalibráció időbeli stabilitása, tükör-áramkörök, zajmodell-validálás) | a jóváhagyás után; az irodalmi rész továbbra sem szisztematikus áttekintés |
-| K9 | A történeti kalibrációs idősor lekérdezése és leíró elemzése (5.4): a lekérdezés a meglévő `heron_calibration_age` mintájára, az elemzés tiszta függvényekben | csak olvasás, 0 QPU-s; hamis (fake) backenddel tesztelve, mint a `test_heron_calibration_age.py`; a valódi lekérdezés a szerző jóváhagyásával |
-| K10 | Az adatcsomag (5.6): JSON Schema és angol `SCHEMA.md`; a futtatott ISA-áramkörök mentése (QPY, OpenQASM 3, SHA-256); `scripts/export_f12_tidy.py` a lapos CSV-khez; angol adat-`README` | teszt: minden blokkfájl megfelel a sémának; az energiák a CSV-ből is visszaszámolhatók; a kivonatok egyeznek |
-| K11 | A Fázis 11 adatának utólagos leírása: a `b0.json` / `c*.json` sémája (angolul) és CSV-exportja | 0 QPU-s; a Fázis 11 fájljai bájtra változatlanok (AC-12.9) |
+| K1 | `vqebd.heron_jit` — a protokoll (ujjlenyomat a meglévő `protocol_fingerprint`-tel); a kalibráló, a mérő-, a tükör- és a koherencia-áramkörök; a kiolvasási mátrix becslése a gyakoriságokból | tiszta függvények, hardver nélkül tesztelhetők |
+| K2 | Energia a bitstring-gyakoriságokból (Z- és X-bázisú tagcsoportok, a fizikai qubitekre leképezve), Pauli-tagonkénti értékek, a saját mátrixszal enyhített energia | **konvenció-teszt:** a teljes Sampler-út egy olyan Aer-szimulátoron, amelynek a két qubitje eltérő és aszimmetrikus kiolvasási hibát kap az Aer saját `ReadoutError`-jával — a qubitek felcserélése vagy a mátrix megfordítása (0→1 ↔ 1→0) néhány mHa-t tolna a modellen, és egy közös konvenciójú zárt hurok nem venné észre |
+| K3 | Az egzakt modellszámítás és a modellek (5.3) | teszt: az egzakt MK mintavételi hibán belül egyezik a Fázis 11 mintavételes MK-jával |
+| K4 | `scripts/run_heron_jit_blocks.py` — blokkfuttató a `run_heron_blocks.py` mintájára: egyetlen Sampler-job, `--dry-run`, kvótakapu, felülírás-tilalom, azonnali és atomi mentés (a lövésenkénti `BitArray` is), a végleges QPU-idő megvárása, az önellenőrzés (5.2), a pilot híd-mérése; az előrejelzés-fájl megírása és a commit ellenőrzése (8.2); a sorozathoz a `FROZEN`-ellenőrzés | a Fázis 11-ben megtanult védelmek (TR-F11 14.3, 22.) öröklődnek |
+| K5 | Zárt hurkú teszt „virtuális eszközzel” (ismert kiolvasási mátrix, ismert kapuzaj a tükör-áramkörhöz) | az E5 és az E10 tesztelt változata |
+
+**12.A-teljes — a pilot után, a sorozat előtt:**
+
+| # | Változás | Megjegyzés |
+|---|---|---|
+| K6 | `vqebd.heron_jit_analysis` + `scripts/analyze_heron_jit.py` — a H12 (a meglévő `tost_equivalence`-szel), a megállási szabály (7. fejezet), az F1–F8 táblázatai | **a sorozat előtt megírva, szintetikus adaton tesztelve** |
+| K7 | `scripts/heron_jit_power.py` — a 3. fejezet számításai (köztük az E12–E17) reprodukálható, tesztelt formában | a befagyasztás előtt újrafuttatva; az eltéréseket a terv javítja |
+| K8 | Az adatcsomag (5.6): JSON Schema és angol `SCHEMA.md`; a futtatott ISA-áramkörök mentése; `scripts/export_f12_tidy.py`; angol adat-`README`; a Fázis 11 adatának sémája és CSV-exportja | teszt: minden blokkfájl megfelel a sémának; az energiák a CSV-ből is visszaszámolhatók; a Fázis 11 fájljai bájtra változatlanok |
+| K9 | `TP-F12`; README / CHANGELOG / mesterterv; a szakirodalmi pozicionálás kiegészítése (a 4.4 művei a `gen_references.py`-on át) | az irodalmi rész továbbra sem szisztematikus áttekintés |
+| K10 | *(nem feltétel)* A történeti kalibrációs idősor lekérdezése és leíró elemzése (5.4) | csak olvasás, 0 QPU-s; hamis (fake) backenddel tesztelve; a valódi lekérdezés a szerző jóváhagyásával |
 
 ---
 
@@ -667,33 +673,26 @@ adatkönyvtárat (`docs/figures/data/f12/`) kap.
 
 | Lépés | Tartalom | Kvóta | Jóváhagyás |
 |---|---|---|---|
-| **12.0** | Ennek a tervnek a jóváhagyása (14. fejezet) | 0 s | **szerző** |
-| **12.A** | K1–K11, tesztek, `TP-F12`; az angol összefoglaló (13. fejezet); szárazfutás (0 QPU-s) | 0 s | a terv jóváhagyása után |
-| **12.A-előtanulmány** | a történeti kalibrációs idősor lekérdezése és leíró elemzése (5.4) | 0 s | **szerző** (hálózat, IBM-fiók) |
-| **12.A-fagyasztás** | git-címke `protocol-f12a-frozen`, `docs/figures/data/f12/FROZEN`: a blokk tartalma, az F1–F10 lista, a 7. fejezet szabálya és a 8.1 kérdései | 0 s | **szerző** |
-| **12.B0** | a pilot (P0, híd-méréssel), decemberben; kiértékelés, csak technikai eltérések | ~72 s | **szerző** |
-| **12.B** | 1. szakasz: J1 … J10 (és a mini-jobok), 2027 januárjában | ~345 s | **szerző, blokkonként** |
-| **12.C** | `TR-F12` I. rész (F1–F10); a 7. fejezet szabályának alkalmazása | 0 s | szerző |
-| **12.D** | *csak ha a szabály engedi:* `protocol-f12b-frozen`; 2. szakasz, 10–20 blokk | ≤ 20 × ~31 s | **szerző, blokkonként** |
-| **12.E** | a végleges `TR-F12`; README / CHANGELOG; `v1.2.0`; az adatrekord (5.6) | 0 s | szerző |
-
-A pilot **után** a protokoll csak **technikai okból** módosítható — dokumentált eltérésként, új ujjlenyomattal, a J1 előtt:
-(1) a job belső sorrendje nem az, amit feltételeztünk; (2) a lövésenkénti költség > 20%-kal eltér; (3) kódhiba (például az
-önellenőrzés elbukik, vagy a mentés hiányos); (4) a szolgáltató egy beállítást vagy áramkört (például a késleltetést) nem
-fogad el. A pilot gép − modell eltérése nem ok a módosításra.
+| **12.0** | Ennek a tervnek a jóváhagyása (14. fejezet) — **megtörtént 2026-12-09-én** | 0 s | **szerző** |
+| **12.A-min** | K1–K5, tesztek; szárazfutás | 0 s | a terv jóváhagyása után |
+| **12.B0** | a pilot (P0, híd-méréssel); kiértékelés | ~69 s | **szerző** (friss szárazfutás után) |
+| **12.A-teljes** | K6–K9 (K10 nem feltétel); a 8.4 technikai elemeinek véglegesítése | 0 s | — |
+| **12.A-fagyasztás** | git-címke `protocol-f12-frozen`, `docs/figures/data/f12/FROZEN`: a blokk tartalma, a H12, a 7. fejezet szabálya, az F1–F8 lista | 0 s | **szerző** |
+| **12.B** | a sorozat: J1 … J24; a J10 után a közbenső pillantás | 24 × ~30 s | **szerző, blokkonként** |
+| **12.C** | a végleges `TR-F12`; README / CHANGELOG; `v1.2.0`; az adatrekord | 0 s | szerző |
 
 | AC | Kritérium |
 |---|---|
 | AC-12.1 | A bitstringekből számolt energia a szimulátoron ugyanabból a gyakoriságból megegyezik az Estimator-út értékével; az egzakt MK mintavételi hibán belül egyezik a Fázis 11 MK-jával |
-| AC-12.2 | Zárt hurkú teszt: ismert kiolvasási mátrix mellett az MS reziduuma statisztikailag nulla; egy elrontott „közölt” mátrix torzítását az elemzés kimutatja. A konvenció-teszt zöld: a felcserélt qubitekkel vagy megfordított mátrixszal számoló változat **elbukik** |
-| AC-12.3 | Az elemző szkript szintetikus adaton: ismert javulást kimutat, javulás nélkül nem jelez; a 7. fejezet táblázatát visszaadja |
+| AC-12.2 | Zárt hurkú teszt: ismert kiolvasási mátrix mellett az MS-előtte eltérése statisztikailag nulla; egy elrontott „közölt” mátrix torzítását az elemzés kimutatja. A konvenció-teszt zöld: a felcserélt qubitekkel vagy megfordított mátrixszal számoló változat **elbukik** |
+| AC-12.3 | Az elemző szkript szintetikus adaton: ismert egyenértékűséget kimutat, ismert eltérést elutasít; a megállási szabály pontosan a 7. fejezet küszöbénél lép életbe |
 | AC-12.4 | Egyetlen blokk sem lépi át a 80%-os használatot; a kapu tesztelt (`--dry-run`, kimerült kvóta, hiányzó engedély, hiányzó `FROZEN`, létező kimenet) |
-| AC-12.5 | A `protocol-f12a-frozen` címke megelőzi az első hardveres blokkot; a 2. szakaszban a `protocol-f12b-frozen` az első megerősítő blokkot; **mindkét szakaszban** minden előrejelzés commitja megelőzi a saját jobját (a commit-időbélyeg és a job `created` időbélyege igazolja) |
+| AC-12.5 | A `protocol-f12-frozen` címke megelőzi a J1-et; minden sorozatblokk előrejelzés-fájljának commitja megelőzi a saját jobját (a commit-időbélyeg és a job `created` időbélyege igazolja) |
 | AC-12.6 | Minden blokkhoz mentve: a nyers bitstring-gyakoriságok és a lövésenkénti adat, a két saját kalibráció, a közölt kalibráció pillanatképe és életkora, a végrehajtási időszakaszok, az áramkörök kivonata, az előrejelzés commitja |
-| AC-12.7 | Az F1–F10 mind közölve; a 7. fejezet szabálya betű szerint alkalmazva; a 2. szakasz (ha volt) az előre kimondott, rögzített sorrendű szabály szerint kiértékelve; a felderítő és a megerősítő adat külön jelölve |
+| AC-12.7 | A H12 a 8.1 szabálya szerint, betű szerint kiértékelve; a megállási szabály betű szerint alkalmazva; az F1–F8 mind közölve; a pilot adata a próbában nem szerepel |
 | AC-12.8 | A `TR-F12` minden korlátot kimond (12. fejezet) |
 | AC-12.9 | A Fázis 11 befagyasztott elemei változatlanok: a `PROTOCOL` ujjlenyomata, a `FROZEN` és az `analysis.json` elsődleges része bájtra azonos |
-| AC-12.10 | Az adatcsomag (5.6) teljes: minden blokkfájl megfelel a sémának; a lapos CSV-ből a projekt kódja nélkül visszaszámolt energiák egyeznek a blokkfájlokéval; az áramkörök kivonata minden blokkban egyezik a mentett áramkörökével; a Fázis 11 adata is le van írva és exportálva |
+| AC-12.10 | Az adatcsomag (5.6) teljes: minden blokkfájl megfelel a sémának; a lapos CSV-ből a projekt kódja nélkül visszaszámolt energiák egyeznek a blokkfájlokéval; az áramkörök kivonata minden blokkban egyezik; a Fázis 11 adata is le van írva és exportálva |
 
 ---
 
@@ -701,76 +700,64 @@ fogad el. A pilot gép − modell eltérése nem ok a módosításra.
 
 | # | Kockázat / korlát | Kezelés |
 |---|---|---|
-| R1 | A job belső sorrendje vagy időzítése nem az, amit feltételezünk | a pilot az `execution_spans` alapján ellenőrzi. Ha az időszakaszok nem bontják fel a PUB-okat, a sorrend nem ellenőrizhető: korlátként közöljük (az összevont mátrix a sorrendtől nem függ; az egész job ~30 másodperc) |
-| R2 | A Sampler lövésenkénti költsége eltér az Estimatorétól | a pilot újraméri; 20% fölött újraszámolás; a kapu az élő használatot nézi |
-| R3 | **A megerősítő szakasz nem lesz indítható** (a pontossági szabállyal a szimuláció szerint ~2–46% eséllyel, E14) | előre kimondva; az 1. szakasz önmagában is teljes, közölhető eredmény (F1–F10), a job előtt rögzített előrejelzésekkel |
-| R4 | A kiolvasás nem írható le klasszikus tévesztési mátrixszal (állapotfüggő hatások) | a kísérlet ezt teszteli; a maradékot a Pauli-tagonkénti bontás (F1) mutatja. A saját mátrixos enyhítés maradék kiolvasási hibát hagyhat a „kapu- és koherenciarészben” — az F1 értelmezésénél kimondva |
+| R1 | A job belső sorrendje vagy időzítése nem az, amit feltételezünk: a „mérés előtti” kalibráció nem biztosan a H₂-mérés előtt fut | a pilot az `execution_spans` alapján ellenőrzi; ha nem ellenőrizhető, a H12 modellje az összevont mátrixot használja (8.4), és ezt korlátként közöljük (az egész job ~30 másodperc) |
+| R2 | A Sampler lövésenkénti költsége eltér az Estimatorétól | a pilot újraméri; 20% fölött újraszámolás a befagyasztás előtt; a kapu az élő használatot nézi |
+| R3 | **Az „egyenértékű” ítélet akkor is elmaradhat, ha a hipotézis igaz** (a szimuláció szerint 24 blokkal ~24% eséllyel, E16) | előre kimondva; a fő szám és az intervalluma az ítélettől függetlenül közölve; a megállási szabály a reménytelen esetet korán jelzi |
+| R4 | A kiolvasás nem írható le klasszikus tévesztési mátrixszal (állapotfüggő hatások) | a kísérlet ezt teszteli; a maradékot a Pauli-tagonkénti bontás (F3) mutatja; az F3 értelmezésénél kimondva |
 | R5 | A kalibráló áramkörök előkészítési hibája (az X kapu hibája ~0,02%) beleszámít a „kiolvasási” mátrixba | elhanyagolható az ~1%-os kiolvasási hibához képest; kimondva |
-| R6 | A tükör-áramkör a koherens hibák egy részét kioltja, a koherencia-próba néhány pontból áll | mindkettő **diagnosztika**, nem végpont és nem modellbemenet |
-| R7 | A koherencia-próba késleltető utasítását a szolgáltató nem fogadja el, vagy az időzítése nem az elvárt | a szárazfutás és a pilot kideríti; ha nem megy, a 4. tétel kimarad (technikai eltérés), a többi változatlan |
-| R8 | A kapu- és koherenciarész közölt adat marad; egy hibás közölt érték (B8) a modellt elviheti | MS-fix változat; a koherencia-próba jelzi; az életkor rögzítve |
-| R9 | Az 1. szakaszban sok összevetés készül — a véletlenből is adódhat „érdekes” minta | döntési szabály nincs; a közlendő eredmények előre felsorolva (F1–F10); szignifikanciát nem állítunk; megerősítő állítás csak a 2. szakaszból |
-| R10 | A blokkok nem függetlenek (lassú sodródás); a „2 nappal korábbi” mátrix kora csúszás esetén változik | 2 napos távolság; F7; a megengedett legnagyobb kor a 2. szakasz protokolljában (8.3) |
-| R11 | Szelekciós rugalmasság a két szakasz között (a kérdés hozzáigazítása az 1. szakasz eredményéhez) | a 2. szakasz kérdése, végpontja, próbája, tervezési hatása és plafonja **most** rögzül (7–8. fejezet); a 8.3 három technikai eleme véglegesíthető csak |
-| R12 | Az eszköz megszűnik, hosszan áll, vagy a szolgáltató felülete változik (a rögzített qiskit-ibm-runtime 0.41.1 mellett) | minden blokk előtt szárazfutás; eszközt nem váltunk; környezetváltás csak dokumentált eltérésként |
-| R13 | A terv, a kód és az elemzés MI-munka; a bírálat is MI-től származik; **nem lektorált**; külső előregisztráció nincs | `AI_DISCLOSURE.md`; a szerző dönt; emberi visszajelzés kérése javasolt (13. fejezet) |
+| R6 | A tükör-áramkör a koherens hibák egy részét kioltja, a koherencia-próba két pontból áll | mindkettő **diagnosztika**, nem végpont és nem modellbemenet |
+| R7 | A koherencia-próba késleltető utasítását vagy a tükör-áramkört a szolgáltató nem fogadja el | a szárazfutás és a pilot kideríti; ha nem megy, a tétel kimarad (8.4), a többi változatlan |
+| R8 | A kapu- és koherenciarész közölt adat marad; egy hibás közölt érték (B8) a modellt elviheti, és növeli a szórást | MS-fix változat és F8; a koherencia-próba jelzi; az életkor rögzítve. A H12 a közölt kapuadatokkal együtt teszteli a modellt — ez a kérdés része, nem hiba |
+| R9 | Sok leíró összevetés készül — a véletlenből is adódhat „érdekes” minta | a közlendő eredmények előre felsorolva (F1–F8); szignifikanciát csak a H12-re állítunk |
+| R10 | A blokkok nem függetlenek (lassú sodródás): az intervallum a valóságosnál szűkebb lehet | 2 napos távolság; F6 (autokorreláció) közölve, és ha jelentős, korlátként kimondva |
+| R11 | A befagyasztás a pilot **után** történik: a pilot eredménye befolyásolhatná a tervet | a kérdés, a mérce, a modell és a blokkszám **most** rögzül (7–8. fejezet), a szerző jóváhagyásával; a pilot után csak a 8.4 négy technikai eleme véglegesíthető; a pilot adata a próbában nem szerepel |
+| R12 | Az eszköz megszűnik, hosszan áll, vagy a szolgáltató felülete változik (a rögzített qiskit-ibm-runtime 0.41.1 mellett) | minden blokk előtt szárazfutás; eszközt nem váltunk; a 7. fejezet 6. pontja; környezetváltás csak dokumentált eltérésként |
+| R13 | A terv, a kód és az elemzés MI-munka; a bírálat is MI-től származik; **nem lektorált**; külső előregisztráció nincs | `AI_DISCLOSURE.md`; a szerző dönt; emberi visszajelzés kérése (13. fejezet) |
 | R14 | Egy eszköz, egy qubitpár, 2 qubit, H₂, egy időszak; két qubiten a modell nem takarít meg QPU-időt | a közlés nem állíthat általános érvényt; az érték diagnosztikai és módszertani |
-| R15 | A 3. és a 7. fejezet számai előzetesek; a szimulációk zajparaméterei feltevések | K6: tesztelt szkript, az 1. szakasz előtt újraszámolva |
-| R16 | Az újdonság szűkebb, mint elsőre látszott: a futás előtti saját mérés haszna a qubit-leképezésnél ismert (4.4); a keresés nem szisztematikus, a műveket ember nem olvasta | szűkebb megfogalmazás (4.4); a közlés nem állít új módszert; szisztematikus keresés és emberi megerősítés a publikálás előtt |
-| R17 | A blokk széles (ötféle mérés); egy kiegészítő elem hibája az egész jobot érintheti | az elemek haszna számszerűsítve (5.2); a szárazfutás és a pilot ellenőrzi; a koherencia-próba technikai okból elhagyható (R7) |
-| R18 | Az elsődleges végpont (d_RO) részben körkörös: a mai mátrixot ugyanazzal az eljárással mérjük, mint az előzőt, ezért a saját mátrix időtől függetlenül is előnyben van; nem klasszikus kiolvasásnál (R4) a végpont nem lát | kimondva (5.5); a H12b a gép mért energiájához mér; a H12a eredménye csak a kiolvasási kalibráció érvényességi idejéről szól |
-| R19 | A 0.4.0 változásait a tervet író MI javasolta és ellenőrizte (nem független); a szimuláció paraméterei durvák (E13 felső becslés) | a számok forrása megnevezve, a K6 tesztelt változatba veszi és újraszámolja; emberi visszajelzés kérése (13. fejezet) |
-| R20 | A változó ellenőrző áramkör kapusorozata eltérhet a θ\*-osétól, ha a paraméterkötés után a szolgáltató újraoptimalizál | a 12.A rögzíti a kötés módját; a szárazfutás és a pilot összeveti a futtatott és a mentett áramkör kivonatát; ha nem egyezik, technikai eltérés |
+| R15 | A 3. fejezet számai előzetesek; a szimulációk paraméterei feltevések (a Fázis 11 kilenc blokkjából) | K7: tesztelt szkript, a befagyasztás előtt újraszámolva |
+| R16 | Az újdonság szűk: a futás előtti saját mérés haszna a qubit-leképezésnél ismert (4.4); a keresés nem szisztematikus, a műveket ember nem olvasta | a közlés nem állít új módszert: benchmark- és validálási tanulmány; szisztematikus keresés és emberi megerősítés a publikálás előtt |
+| R17 | Az MS-előtte bemenete a jobon belül keletkezik, tehát nem a job előtt leírt szám | a 8.2 kezeli: a kapu-rész a job előtt commitolva, a számítás szabad paraméter nélküli, a kód befagyasztva |
+| R18 | **A terv fő kérdése négy átnézés alatt többször változott** (0.1.0 → 0.2.0 → 0.4.0 → 2.0.0), mindig MI-javaslatra; a túltervezés maga is kockázat | a 2.0.0 a legegyszerűbb, a szerző eredeti ötletéhez és a Fázis 11 mércéjéhez legközelebbi változat; a jóváhagyás után a kérdés csak új *mérési* tény (a pilot technikai eredménye, 8.4) alapján módosul, újabb MI-átnézés alapján nem |
 
 ---
 
-## 13. Párhuzamos sáv QPU-idő nélkül (javaslat)
+## 13. Párhuzamos sáv QPU-idő nélkül
 
-A megvitatás egyik megállapítása: a projekt legszűkösebb erőforrása nem a QPU-idő, hanem a **külső, emberi visszajelzés**
-(a Fázis 11 R6 javaslata — emberi statisztikus bevonása — nem teljesült, és ezt a tervet is csak MI-k bírálták). A 12.A
-alatt, a mérésekkel párhuzamosan javasolt:
+A korábbi megvitatások egyik megállapítása: a projekt legszűkösebb erőforrása nem a QPU-idő, hanem a **külső, emberi
+visszajelzés** (a Fázis 11 R6 javaslata — emberi statisztikus bevonása — nem teljesült, és ezt a tervet is csak MI-k
+bírálták). A kódolással és a mérésekkel párhuzamosan:
 
-1. a Fázis 11 negatív eredményének rövid (1–2 oldalas), angol nyelvű összefoglalója a már kiadott `v1.1.0` anyagból —
-   **a 12.A elején**, mert a jegyzőkönyvek csak magyarul vannak, és enélkül emberi visszajelzés nem kérhető; mellé a
-   Fázis 11 adatának angol leírása (K11);
+1. a Fázis 11 negatív eredményének rövid (1–2 oldalas), angol nyelvű összefoglalója a már kiadott `v1.1.0` anyagból, és
+   a Fázis 11 adatának angol leírása (K8) — a jegyzőkönyvek csak magyarul vannak, enélkül emberi visszajelzés nem kérhető;
 2. ezzel és a jelen terv 7–8. fejezetével **egy-két hozzáértő ember megkeresése** (kísérleti kvantumszámítás, ill.
-   statisztika), lehetőleg az 1. szakasz befagyasztása előtt;
-3. a visszajelzés rögzítése és a terv ennek megfelelő javítása.
+   statisztika), lehetőleg a befagyasztás előtt;
+3. a visszajelzés rögzítése és a terv ennek megfelelő javítása — a befagyasztásig.
 
-Ez a mesterterv 10. fázisához (közösségi visszacsatolás) kapcsolódik; hogy megtörténik-e és hogyan, a szerző döntése.
-
-**A második iránykeresés (4.3) ezt megerősítette, de nem egyértelműen.** A tervet nem ismerő két futás egymástól
-függetlenül azt tanácsolta, hogy az írás és a szakértői visszajelzés **előzze meg** az új mérést; a visszaegyeztető kör két
-részválasza ellenben azt, hogy ne várjunk. A javaslat a kettő között van: a 12.A kódolása (néhány hét) alatt úgyis telik
-az idő, a keret is ekkor szabadul fel (9.2) — ez alatt érdemes megkeresni valakit. Ha a 12.A végéig nem érkezik
-visszajelzés, a mérés emiatt ne álljon tovább: a felderítő szakasz nem tesz megerősítő állítást, a 2. szakasz befagyasztása
-előtt pedig újra lesz alkalom a visszajelzés beépítésére.
+A mérés a visszajelzésre nem vár: ha a befagyasztásig nem érkezik, a sorozat elindul. Ez a mesterterv 10. fázisához
+(közösségi visszacsatolás) kapcsolódik; hogy megtörténik-e és hogyan, a szerző döntése.
 
 ---
 
-## 14. A szerző döntésére váró kérdések
+## 14. A szerző döntései
 
-> **Eldöntve (2026-12-01):** a szerző minden kérdésben a „Javaslat” oszlopot fogadta el (a 8. kérdésben: emberi
-> visszajelzés kérése igen; külső regiszterről külön döntés nem született).
+**A szerző 2026-12-09-én az alábbi hét kérdés mindegyikében döntött:** a javaslatokat elfogadta, a 2. kérdésnél a két
+felkínált lehetőség közül a 24 blokkot választotta. A táblázat a döntést és az elvetett alternatívát mutatja.
 
-| # | Kérdés | Javaslat | Alternatíva |
+**Az irányról korábban, ugyanazon a napon:** a munka a meglévő repóban folytatódik, `v1.2.0` kiadásként; a menet az egyszerűsített terv
+(4.6). **Korábbról érvényes (2026-12-01):** az adatcsomag és a külön Zenodo-adatrekord CC BY 4.0 licenccel; az emberi
+visszajelzés kérése; eszköz, qubitpár, geometriák, kvótaszabály és blokkonkénti jóváhagyás a Fázis 11 szerint.
+
+| # | Kérdés | Döntés (2026-12-09) | Elvetett alternatíva |
 |---|---|---|---|
-| 1 | Az irány: kétszakaszos terv (felderítő hibaköltségvetés → döntési pont → előrejelzési próba), 4.2 A | **igen** | a 0.1.0 változat (20 megerősítő blokk egyből), a hibaenyhítés-összehasonlítás (C), a rangsor-vizsgálat (I), vagy a mérés szüneteltetése |
-| 2 | Az 1. szakasz mérete | **külön pilot, majd 10 blokk** (J1…J10, ~19 nap, ~345 s; 9 kétnapos érték a döntéshez, 6. és 7. fejezet) | 8 blokk (7 kétnapos érték; a szórás becslése bizonytalanabb) |
-| 3 | A blokk kiegészítései: tükör-áramkör, koherencia-próba és változó ellenőrző áramkör (5.2) | **mind a három** (~33 s/blokk; a koherencia-próba csak ha a szárazfutás elfogadja) | a változó áramkör nélkül (~31 s), vagy csak a tükör-áramkör (~29 s) |
-| 4 | Kalibráló mini-jobok három napon (a kiolvasás órás időskálájához, +15 s, három külön jóváhagyás) | **igen** | nem (akkor az F3 csak a másodperces és a napos időskálát méri) |
-| 5 | Híd-mérés a pilotban (Estimator nyers + TREX, +39 s) | **igen** | nem (a pilot 33 s) |
-| 6 | A megerősítő szakasz kerete (változott, 4.5): **H12a** (kiolvasási szintű végpont, 5.5) → **H12b** (energiaszintű) rögzített sorrendben; viszonyítási alap az **MKa**; **pontossági szabály** (a 95%-os intervallum fél szélessége ≤ 3,0 mHa; 10–20 blokk) | **igen** | a 0.3.0 kerete (energiaszintű végpont, MK, 80%-os erő 3,0 mHa-re) — a szimuláció szerint ~6–31% eséllyel indítható (E14); vagy más Δ |
-| 7 | Eszköz, qubitpár, geometriák, lövésszám, kvótaszabály, blokkonkénti jóváhagyás változatlanul a Fázis 11-ből; a közölt kalibrációra várakozás nélkül | **igen** | — |
-| 8 | Párhuzamos sáv: angol összefoglaló és emberi visszajelzés kérése (13. fejezet); külső regiszter (OSF) | a szerző dönt (az emberi visszajelzés javasolt) | — |
-| 9 | A kezdés időpontja | **a pilot a 12.A elkészülte után, decemberben; a J1…J10 sorozat 2027 január elejétől**, az ünnepek után (9.2); a visszajelzésre a sorozat kezdetén túl nem várunk (13. fejezet) | a sorozat is decemberben (a keret szorosabb, az ünnepekre is esnek blokkok), vagy várakozás az emberi visszajelzésig, határidő nélkül |
-| 10 | QPU-idő nélküli előtanulmány a történeti kalibrációs adatokból (5.4) | **igen** | nem (akkor az elmászás nagyságrendjéről a pilotig nincs előzetes kép) |
-| 11 | Többqubites kiolvasási felmérés a blokkokban (4.2 J) | **nem** az 1. szakaszban | igen (~+1,3 s blokkonként; a kiolvasási részre enyhítené az „egy qubitpár” korlátot, de más mérési körülmény) |
-| 12 | Adatcsomag (5.6): séma, lapos CSV, áramkörök, lövésenkénti adat, a Fázis 11 adatának utólagos leírása; a `v1.2.0`-val **külön Zenodo-adatrekord** | **igen**; az adat licence **CC BY 4.0** (az adatnál ez a megszokott; a kód MIT marad) | csak a repóban, a szoftverrekord részeként; az adat is MIT licenccel |
+| 1 | A megerősítő kérdés: H12 (8.1) — a futás előtti saját kiolvasási méréssel a modell megfelel-e a Fázis 11 mércéjének (mindhárom geometrián a 90%-os intervallum ±3,0 mHa-en belül) | **igen** | csak a 0,735 Å legyen a mérce (nagyobb esély, de eltér a Fázis 11 szabályától) |
+| 2 | A sorozat mérete | **24 blokk** (~76% esély az „egyenértékű” ítéletre, ha a hipotézis igaz; vége ~02-20) | 20 blokk (~63%; vége ~02-12) — az iránydöntéskor ez szerepelt |
+| 3 | Megállási szabály a 10. blokk után, csak a szórás alapján (7. fejezet) | **igen** | nincs közbenső pillantás (a sorozat mindenképp végigmegy) |
+| 4 | A blokk tartalma (5.2): kalibráció előtte és utána, H₂-mérés, egy tükör-áramkör, kétpontos koherencia-próba; a változó ellenőrző áramkör és a kalibráló mini-jobok nélkül | **igen** | a diagnosztika (3–4. tétel) nélkül (~27 s/blokk), vagy a változó ellenőrző áramkörrel (+~2,5 s) |
+| 5 | Pilot híd-méréssel (Estimator nyers + TREX, +39 s) | **igen** | híd-mérés nélkül (~30 s) |
+| 6 | Időzítés: a pilot, amint a hozzá szükséges kód kész (december); a sorozat 2027 január első hetétől | **igen** | a sorozat is azonnal a pilot után (az ünnepekre is esnének blokkok) |
+| 7 | QPU-idő nélküli előtanulmány a történeti kalibrációs adatokból (5.4) | **igen, de nem feltétele a pilotnak** | nem |
 
-**A 0.4.0 változásai (4.5) a 6. kérdésben összpontosulnak;** a 2., 3., 9. és 12. kérdés is érinti őket.
-
-**A jóváhagyás a tervre vonatkozna, nem egyetlen hardveres blokk beküldésére sem:** minden blokk előtt külön `--dry-run` és
+**A jóváhagyás a tervre vonatkozik, nem egyetlen hardveres blokk beküldésére sem:** minden blokk előtt külön `--dry-run` és
 a szerző külön igenje kell, ahogy a Fázis 11-ben.
 
 ---
@@ -784,5 +771,7 @@ a szerző külön igenje kell, ahogy a Fázis 11-ben.
 | 0.3.0 | 2026-11-28 | A szerző kérésére második iránykeresés az AiaszAI-vel, ezúttal a terv ismerete nélkül, majd visszaegyeztető kör (4.3) és célzott irodalmi ellenőrzés (4.4). A fő irány nem változott. Új: az újdonság szűkebb megfogalmazása; QPU-idő nélküli előtanulmány a történeti kalibrációs adatokból (5.4, K9); lövés- és bizonytalansági költségvetés (5.2); a döntési szabály pontos számítása és a hiányzó blokk esete (7. fejezet, 7–8. pont); a kezdés időpontja mint külön döntés (9.2); új megfontolt irányok (4.2 I–K); R16–R17; a 14. fejezet 9–11. kérdése. |
 | 0.4.0 | 2026-12-01 | A szerző kérésére az MI (Claude, a terv írója, új munkamenetben — nem független) újra átnézte a tervet; a döntési szabályt a Fázis 11 adataiból vett paraméterekkel szimulálta (E12–E15), majd a szerző kérésére a javaslatok alapján átdolgoztuk (4.5). Fő változások: pontossági döntési szabály (7.); elsődleges végpont a kiolvasás szintjén (5.5), az energiaszintű kérdés rögzített sorrendben második (8.1, H12a → H12b); viszonyítási alap az MKa; naiv jóslatok (B13, 5.3) és változó ellenőrző áramkör (5.2, F10); előrejelzés-commit már az 1. szakaszban; adatcsomag (5.6, K10–K11, AC-12.10); külön pilot decemberben, 10 blokkos sorozat 2027 januárjában (9.2); R18–R20; a 14. fejezet 2., 3., 6., 9. kérdése módosult, a 12. új. |
 | 1.0.0 | 2026-12-01 | A szerző jóváhagyta a 0.4.0 tervet: a 14. fejezet minden javaslatát elfogadta. Tartalmi változás nincs; a státusz és a 14. fejezet döntési sora frissült. |
+| 2.0.0 | 2026-12-09 | A szerző kérésére negyedik átnézés (hibakeresés; a leghasznosabb, legkézzelfoghatóbb irány), majd a szerző döntése alapján egyszerűsítés (4.6). **A fő kérdés változott:** H12 — a futás előtt, ugyanabban a jobban mért saját kiolvasási mátrixszal a modell megfelel-e a Fázis 11 mércéjének (±3,0 mHa, mindhárom geometria). Két szakasz helyett egy rögzített méretű sorozat (javaslat: 24 blokk), megállási szabály a 10. blokk után; a pilot minimális kóddal megelőzi a kód nagy részét és a befagyasztást; egyszerűbb blokk (~30 s; a változó ellenőrző áramkör és a mini-jobok nélkül); a modell bemenete csak a mérés előtti kalibráció. A korábbi megerősítő kérdés (a kalibráció érvényességi ideje) leíró lett (F4). Az 5–14. fejezet újraírva; új: 4.6, E16–E17, R17–R18. A státusz ekkor újra TERVEZET. A terv verziószáma azért 2.0.0, mert a fő kérdés változott; a projekt célverziója változatlanul `v1.2.0`. |
+| 2.0.0 (jóváhagyás) | 2026-12-09 | A szerző jóváhagyta a 2.0.0 tervet: a 14. fejezet mind a hét kérdésében döntött, a sorozat méretének a 24 blokkot választotta. Tartalmi változás nincs; a státusz, a 0. és a 7. fejezet blokkszámra vonatkozó megjegyzése, a 12.0 lépés és a 14. fejezet frissült. |
 
 *Szerző: Kormos Attila · Megvalósítás MI-eszközzel: Claude (Anthropic) — MIT licenc*
