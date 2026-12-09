@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aiasz/VQEBD/docs/figures/data/f11/schema/block.schema.json",
+  "title": "VQEBD Phase 11 block file (two Estimator jobs)",
+  "description": "One measurement block of Phase 11 (b0.json, c1.json ... c9.json), described after the fact; the data files themselves are unchanged since release v1.1.0. Field descriptions: ../SCHEMA.md.",
+  "type": "object",
+  "required": [
+    "block",
+    "kind",
+    "vqebd_version",
+    "protocol_fingerprint",
+    "timestamp",
+    "backend",
+    "shots",
+    "physical_qubits",
+    "quota_before",
+    "quota_after",
+    "calibration_before",
+    "calibration_after",
+    "hardware_mha",
+    "model_mha",
+    "runs"
+  ],
+  "properties": {
+    "block": {
+      "type": "string",
+      "pattern": "^(B0|C[1-9])$"
+    },
+    "kind": {
+      "enum": [
+        "pilot",
+        "confirmatory",
+        "supplementary"
+      ]
+    },
+    "vqebd_version": {
+      "type": "string"
+    },
+    "protocol_fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string"
+    },
+    "backend": {
+      "type": "string"
+    },
+    "shots": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "physical_qubits": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "quota_before": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "usage_consumed_seconds",
+            "usage_limit_seconds"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "quota_after": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "usage_consumed_seconds",
+            "usage_limit_seconds"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "calibration_before": {
+      "type": "object",
+      "required": [
+        "backend",
+        "last_update_date",
+        "captured_utc",
+        "physical_qubits",
+        "qubits",
+        "cz_errors"
+      ],
+      "properties": {
+        "backend": {
+          "type": "string"
+        },
+        "last_update_date": {
+          "type": "string"
+        },
+        "captured_utc": {
+          "type": "string"
+        },
+        "physical_qubits": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "qubits": {
+          "type": "object",
+          "minProperties": 2,
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "t1_s",
+              "t2_s",
+              "readout_error",
+              "sx_error",
+              "x_error"
+            ],
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "cz_errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "dt_s": {
+          "type": "number"
+        }
+      }
+    },
+    "calibration_after": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "backend",
+            "last_update_date",
+            "captured_utc",
+            "physical_qubits",
+            "qubits",
+            "cz_errors"
+          ],
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "last_update_date": {
+              "type": "string"
+            },
+            "captured_utc": {
+              "type": "string"
+            },
+            "physical_qubits": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "qubits": {
+              "type": "object",
+              "minProperties": 2,
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "t1_s",
+                  "t2_s",
+                  "readout_error",
+                  "sx_error",
+                  "x_error"
+                ],
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "cz_errors": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "dt_s": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hardware_mha": {
+      "type": "object",
+      "required": [
+        "raw",
+        "trex"
+      ],
+      "properties": {
+        "raw": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[0-9]+\\.[0-9]+$": {
+              "type": "number"
+            }
+          },
+          "description": "Value per H-H bond length; the key is the bond length in angstrom (e.g. \"0.735\")."
+        },
+        "trex": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[0-9]+\\.[0-9]+$": {
+              "type": "number"
+            }
+          },
+          "description": "Value per H-H bond length; the key is the bond length in angstrom (e.g. \"0.735\")."
+        }
+      }
+    },
+    "model_mha": {
+      "type": "object",
+      "required": [
+        "readout",
+        "no_readout"
+      ],
+      "properties": {
+        "readout": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[0-9]+\\.[0-9]+$": {
+              "type": "number"
+            }
+          },
+          "description": "Value per H-H bond length; the key is the bond length in angstrom (e.g. \"0.735\")."
+        },
+        "no_readout": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[0-9]+\\.[0-9]+$": {
+              "type": "number"
+            }
+          },
+          "description": "Value per H-H bond length; the key is the bond length in angstrom (e.g. \"0.735\")."
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "resilience_level",
+          "job_id",
+          "quantum_seconds",
+          "timestamps",
+          "points"
+        ],
+        "properties": {
+          "resilience_level": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "wall_time_s": {
+            "type": "number"
+          },
+          "quantum_seconds": {
+            "type": "number"
+          },
+          "timestamps": {
+            "type": "object",
+            "required": [
+              "created",
+              "running",
+              "finished"
+            ],
+            "properties": {
+              "created": {
+                "type": "string"
+              },
+              "running": {
+                "type": "string"
+              },
+              "finished": {
+                "type": "string"
+              }
+            }
+          },
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "bond_length",
+                "energy_ha",
+                "stds_ha",
+                "ensemble_standard_error_ha"
+              ],
+              "properties": {
+                "bond_length": {
+                  "type": "number"
+                },
+                "energy_ha": {
+                  "type": "number"
+                },
+                "stds_ha": {
+                  "type": "number"
+                },
+                "ensemble_standard_error_ha": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

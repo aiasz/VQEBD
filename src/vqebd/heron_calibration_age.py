@@ -92,11 +92,13 @@ def pair_parameters(properties: Any, qubits: Sequence[int]) -> list[dict[str, An
 def first_job_running(block: Mapping[str, Any]) -> dt.datetime:
     """A blokk első jobjának indulása (a ``runs[*].timestamps.running`` legkorábbi értéke).
 
+    A Fázis 12 blokkjában egyetlen job van (``job.timestamps.running``).
+
     Raises:
         ValueError: Ha nincs futás, vagy **bármelyik** futásnál hiányzik a ``running`` időbélyeg
             (különben a legkorábbi indulás csendben a későbbi jobra csúszhatna).
     """
-    runs = block.get("runs") or []
+    runs = block.get("runs") or ([block["job"]] if block.get("job") else [])  # Fázis 12: job
     running = [(run.get("timestamps") or {}).get("running") for run in runs]
     if not runs or not all(running):
         raise ValueError(f"a(z) {block.get('block')} blokkban hiányzik a ``running`` időbélyeg")

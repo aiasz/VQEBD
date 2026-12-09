@@ -199,7 +199,13 @@ def test_dry_run_writes_the_forecast_and_the_circuits_but_sends_nothing(
     assert forecast["naive_mha"] is None
     assert forecast["protocol_fingerprint"] == protocol_fingerprint(jit.PROTOCOL_F12)
     files = {p.name for p in (env.data_dir / "circuits").iterdir()}
-    assert files == {f"{c['sha256']}.qasm3" for c in forecast["circuits"]}
+    digests = {c["sha256"] for c in forecast["circuits"]}
+    assert files == {f"{d}.qasm3" for d in digests} | {f"{d}.qpy" for d in digests}
+    from qiskit import qpy
+
+    digest = forecast["circuits"][4]["sha256"]  # a QPY-másolat ugyanaz az áramkör (terv 5.6)
+    with (env.data_dir / "circuits" / f"{digest}.qpy").open("rb") as handle:
+        assert jit.circuit_digest(qpy.load(handle)[0]) == digest
     assert env.calls.sampler == 0 and env.calls.bridge == 0
     assert not (env.data_dir / "j1.json").exists()
     out = capsys.readouterr().out
@@ -475,3 +481,72 @@ def test_execution_spans_are_read_from_the_runtime_result_metadata(
     assert read[0]["start"] == "2026-12-15T10:00:00+00:00" and read[0]["size"] == 4 * 8192
     assert jit.calibration_precedes_measurement(jit.block_plan(1), read) is True
     assert runner_module.execution_spans(SimpleNamespace(metadata={})) is None
+
+
+# --- F8: a modell a job indulásakor érvényes (történeti) kalibrációval ---------------------------
+
+
+class _HistoryBackend:
+    """Backend, amely a történeti lekérdezésre egy megadott ``Target``-et ad vissza."""
+
+    def __init__(self, backend: Any, target: Any) -> None:
+        self._backend, self._target = backend, target
+        self.asked: list[Any] = []
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._backend, name)
+
+    def target_history(self, datetime: Any = None) -> Any:
+        self.asked.append(datetime)
+        return self._target
+
+
+@pytest.fixture(scope="module")
+def running_module(repo_root: Path, runner_module: ModuleType) -> ModuleType:
+    path = repo_root / "scripts" / "heron_jit_running_model.py"
+    spec = importlib.util.spec_from_file_location("heron_jit_running_model_under_test", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_running_time_model_reproduces_the_forecast_and_follows_the_gate_data(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    running_module: ModuleType,
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Változatlan kalibrációval a futáskori modell az előrejelzésé; romló cz-hibával nő."""
+    import copy
+
+    _place_forecast(env, forecast_text["J1"])
+    assert env.run() == 0
+    saved = json.loads((env.data_dir / "j1.json").read_text("utf-8"))
+    saved["job"]["timestamps"]["running"] = "2027-01-05T09:05:02Z"
+    (env.data_dir / "j1.json").write_text(json.dumps(saved), encoding="utf-8")
+
+    same = _HistoryBackend(fake_backend, fake_backend.target)
+    env.calls.service = FakeService(same)
+    monkeypatch.setattr(running_module, "connect_service", lambda: env.calls.service)
+    assert running_module.main(["--data-dir", str(env.data_dir)]) == 0
+    payload = json.loads((env.data_dir / "running_calibration.json").read_text("utf-8"))
+    record = payload["blocks"][0]
+    assert record["block"] == "J1" and same.asked[0].isoformat().startswith("2027-01-05T09:05:02")
+    for bond, value in saved["evaluation"]["delta_mha"]["MS-együtt"].items():
+        assert record["delta_mha"]["MS-együtt"][bond] == pytest.approx(value, abs=1e-6)
+
+    worse_target = copy.deepcopy(fake_backend.target)
+    for pair in ((1, 2), (2, 1)):
+        if pair in worse_target["cz"]:
+            properties = worse_target["cz"][pair]
+            properties.error = float(properties.error) + 0.02
+            worse_target.update_instruction_properties("cz", pair, properties)
+    env.calls.service = FakeService(_HistoryBackend(fake_backend, worse_target))
+    assert running_module.main(["--data-dir", str(env.data_dir)]) == 0
+    worse = json.loads((env.data_dir / "running_calibration.json").read_text("utf-8"))["blocks"][0]
+    # rosszabb közölt kapu → nagyobb modellhiba → kisebb gép − modell eltérés
+    before, after = record["models_mha"]["MS-együtt"], worse["models_mha"]["MS-együtt"]
+    assert after["0.735"] > before["0.735"] + 1.0
+    assert worse["delta_mha"]["MS-együtt"]["0.735"] < record["delta_mha"]["MS-együtt"]["0.735"] - 1

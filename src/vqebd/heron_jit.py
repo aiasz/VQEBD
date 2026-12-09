@@ -53,13 +53,16 @@ __all__ = [
     "evaluate_block",
     "exact_distributions",
     "factorized_assignment_matrix",
+    "h2_indices",
     "logical_to_physical",
     "mitigate",
+    "model_error_mha",
     "naive_forecasts",
     "pauli_expectations",
     "pooled_assignment_matrix",
     "published_assignment_matrix",
     "readout_snapshot",
+    "single_qubit_errors",
     "transpile_ansatz",
 ]
 
@@ -94,6 +97,9 @@ PROTOCOL_F12: dict[str, Any] = {
     "gate_safety_factor": 1.25,
     "bridge_seconds": {"raw": 15.0, "trex": 24.0},
     "forecast_max_age_hours": 6.0,
+    "h12_model": "MS-együtt",
+    "h12_min_blocks": 16,
+    "interim_ucl_level": 0.80,
 }
 """A Fázis 12 protokollja (``phase_12.md`` 5.2, 7–9. fejezet). A pilot **előtt** még nincs
 befagyasztva: a lövésszámok és a késleltetések a pilot mért költsége alapján véglegesíthetők
@@ -213,6 +219,25 @@ def factorized_assignment_matrix(matrix: Matrix) -> Matrix:
                 ]
         singles.append(single / 2.0)
     return np.kron(singles[1], singles[0])
+
+
+def single_qubit_errors(matrix: Matrix) -> list[tuple[float, float]]:
+    """Logikai qubitenként a két irány hibája a 4 × 4-es mátrix peremeloszlásából.
+
+    Returns:
+        Qubitenként ``(p10, p01)``: ``p10`` = 0 előkészítve, 1 mérve; ``p01`` = 1 előkészítve,
+        0 mérve (a másik qubit előkészített állapotára átlagolva).
+    """
+    product = factorized_assignment_matrix(np.asarray(matrix, dtype=np.float64))
+    # kron(A_1, A_0): A_0 a bal felső 2 × 2-es blokk A_1[0, 0]-szorosa; A_1 a páros indexekből
+    first = product[:2, :2] / product[:2, :2].sum(axis=0)
+    second = np.array(
+        [
+            [product[0, 0] + product[1, 0], product[0, 2] + product[1, 2]],
+            [product[2, 0] + product[3, 0], product[2, 2] + product[3, 2]],
+        ]
+    )
+    return [(float(first[1, 0]), float(first[0, 1])), (float(second[1, 0]), float(second[0, 1]))]
 
 
 def published_assignment_matrix(
@@ -492,13 +517,35 @@ def counts_from_result(result: Any) -> list[dict[str, int]]:
 # --- az egzakt modellszámítás -------------------------------------------------------------------
 
 
-def build_exact_simulator(backend: Any) -> Any:
+class _TargetView:
+    """Egy backend nézete rögzített ``Target``-tel (például a történeti kalibrációéval)."""
+
+    version = 2
+
+    def __init__(self, backend: Any, target: Any) -> None:
+        self.target = target
+        self.dt = backend.dt
+        self.operation_names = list(target.operation_names)
+        self.name = getattr(backend, "name", "backend")
+
+    def __repr__(self) -> str:
+        return f"<{self.name} rögzített Targettel>"
+
+
+def build_exact_simulator(backend: Any, *, target: Any | None = None) -> Any:
     """Sűrűségmátrix-szimulátor a közölt kalibráció kapu- és koherenciazajával, kiolvasási hiba
-    **nélkül** — a kiolvasási mátrixot a kimeneti eloszlásra külön alkalmazzuk (terv 5.3)."""
+    **nélkül** — a kiolvasási mátrixot a kimeneti eloszlásra külön alkalmazzuk (terv 5.3).
+
+    Args:
+        backend: A backend (a pillanatnyi kalibrációjával).
+        target: Ha meg van adva, a zajmodell ebből a ``Target``-ből készül — így számolható a
+            modell a job indulásakor érvényes, történeti kalibrációval (terv 6., F8).
+    """
     from qiskit_aer import AerSimulator
     from qiskit_aer.noise import NoiseModel
 
-    noise_model = NoiseModel.from_backend(backend, readout_error=False)
+    source = backend if target is None else _TargetView(backend, target)
+    noise_model = NoiseModel.from_backend(source, readout_error=False)
     return AerSimulator(method="density_matrix", noise_model=noise_model)
 
 
@@ -559,7 +606,7 @@ def _bond_key(bond: float) -> str:
     return str(float(bond))
 
 
-def _h2_indices(circuits: Sequence[Mapping[str, Any]], bond: float) -> tuple[int, int]:
+def h2_indices(circuits: Sequence[Mapping[str, Any]], bond: float) -> tuple[int, int]:
     found: dict[str, int] = {}
     for entry in circuits:
         if entry["role"] == "h2" and float(entry["bond"]) == float(bond):
@@ -567,7 +614,7 @@ def _h2_indices(circuits: Sequence[Mapping[str, Any]], bond: float) -> tuple[int
     return found["Z"], found["X"]
 
 
-def _model_error(
+def model_error_mha(
     point: Mapping[str, Any], matrix: Matrix | None, dist_z: Matrix, dist_x: Matrix
 ) -> float:
     """Egy modell hibája (mHa) a kiolvasás előtti eloszlásra alkalmazott mátrixszal."""
@@ -637,11 +684,11 @@ def build_forecast(
     }
     models: dict[str, dict[str, float]] = {name: {} for name in published}
     for point in stored_points:
-        z_index, x_index = _h2_indices(circuits, point["bond_length"])
+        z_index, x_index = h2_indices(circuits, point["bond_length"])
         dist_z = np.asarray(distributions[z_index], dtype=np.float64)
         dist_x = np.asarray(distributions[x_index], dtype=np.float64)
         for name, matrix in published.items():
-            models[name][_bond_key(point["bond_length"])] = _model_error(
+            models[name][_bond_key(point["bond_length"])] = model_error_mha(
                 point, matrix, dist_z, dist_x
             )
     return {
@@ -671,9 +718,11 @@ def evaluate_block(
 ) -> dict[str, Any]:
     """A blokk kiértékelése: a commitolt előrejelzés és a mért gyakoriságok rögzített függvénye.
 
-    Szabad paramétere nincs. Az **MS-előtte** (a H12 modellje) kizárólag a mérés **előtti**
-    kalibráció mátrixát használja; a mérés utáni kalibráció csak az MS-együtt változatba és az
-    önellenőrzésbe számít bele. A ``delta_mha`` a gép nyers hibája mínusz a modell hibája.
+    Szabad paramétere nincs. Az **MS-előtte** kizárólag a 8192 lövéses (``cal_before``)
+    kalibráció mátrixát használja, az **MS-együtt** a két kalibráció összevont gyakoriságait.
+    A H12 modelljét a protokoll ``h12_model`` kulcsa nevezi meg (a pilot után, a terv 8.4
+    előre kimondott szabálya szerint: MS-együtt, mert a szolgáltató nem a beküldés sorrendjében
+    futtat). A ``delta_mha`` a gép nyers hibája mínusz a modell hibája.
     """
     circuits = list(forecast["circuits"])
     if len(counts) != len(circuits):
@@ -714,7 +763,7 @@ def evaluate_block(
     delta: dict[str, dict[str, float]] = {name: {} for name in model_matrix}
     for point in forecast["points"]:
         key = _bond_key(point["bond_length"])
-        z_index, x_index = _h2_indices(circuits, point["bond_length"])
+        z_index, x_index = h2_indices(circuits, point["bond_length"])
         labels, coeffs = point["pauli_labels"], point["pauli_coeffs"]
         raw_energy = energy_from_distributions(labels, coeffs, measured[z_index], measured[x_index])
         mitigated_energy = energy_from_distributions(
@@ -731,7 +780,7 @@ def evaluate_block(
             "mitigated_mha": energy_error_mha(mitigated_energy, point),
         }
         for name, matrix in model_matrix.items():
-            value = _model_error(point, matrix, pre[z_index], pre[x_index])
+            value = model_error_mha(point, matrix, pre[z_index], pre[x_index])
             models[name][key] = value
             delta[name][key] = raw - value
 

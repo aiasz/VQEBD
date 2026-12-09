@@ -167,8 +167,11 @@ def previous_raw_errors(data_dir: Path, number: int) -> list[dict[str, float]]:
 
 
 def write_circuit_files(data_dir: Path, circuits: list[Any], digests: list[str]) -> None:
-    """A futtatott ISA-áramkörök OpenQASM 3 szövege, a kivonatukról elnevezve (egyszer írva)."""
-    from qiskit import qasm3
+    """A futtatott ISA-áramkörök OpenQASM 3 szövege és QPY-másolata (terv 5.6), egyszer írva.
+
+    A fájlnév az OpenQASM 3 szöveg SHA-256 kivonata — a blokkfájl ezzel hivatkozik az áramkörre.
+    """
+    from qiskit import qasm3, qpy
 
     folder = data_dir / "circuits"
     folder.mkdir(parents=True, exist_ok=True)
@@ -176,6 +179,10 @@ def write_circuit_files(data_dir: Path, circuits: list[Any], digests: list[str])
         path = folder / f"{digest}.qasm3"
         if not path.exists():
             path.write_bytes(qasm3.dumps(circuit).encode("utf-8"))
+        binary = folder / f"{digest}.qpy"
+        if not binary.exists():
+            with binary.open("wb") as handle:
+                qpy.dump(circuit, handle)
 
 
 def load_committed_forecast(

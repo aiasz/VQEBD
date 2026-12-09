@@ -39,6 +39,13 @@ def test_protocol_matches_the_approved_plan() -> None:
     assert p["twirling"] is False and p["dynamical_decoupling"] is False
 
 
+def test_protocol_names_the_pooled_matrix_as_the_h12_model() -> None:
+    """A pilot után, a terv 8.4 előre kimondott szabálya szerint (a job sorrendje nem garantált)."""
+    assert jit.PROTOCOL_F12["h12_model"] == "MS-együtt"
+    assert jit.PROTOCOL_F12["h12_min_blocks"] == 16  # terv 7/6: rövidebb sorozat nem értékelhető
+    assert jit.PROTOCOL_F12["interim_ucl_level"] == 0.80  # terv 7/2: a szórás felső határa
+
+
 def test_protocol_has_its_own_fingerprint_and_leaves_phase_11_untouched() -> None:
     assert protocol_fingerprint(jit.PROTOCOL_F12) != protocol_fingerprint()
     assert PROTOCOL["phase"] == 11 and PROTOCOL["confirmatory_blocks"] == 8
@@ -362,7 +369,7 @@ def test_evaluation_recovers_a_device_with_a_known_readout_matrix() -> None:
         assert set(result["hardware"][bond]["pauli"]) == set(LABELS)
 
 
-def test_the_h12_model_uses_only_the_calibration_before_the_measurement() -> None:
+def test_ms_before_uses_one_calibration_set_and_the_pooled_model_uses_both() -> None:
     drifted = np.kron(_single(0.10, 0.10), _single(0.10, 0.10))
     same = jit.evaluate_block(_forecast(), _device_counts(DEVICE))
     changed = jit.evaluate_block(_forecast(), _device_counts(DEVICE, after=drifted))

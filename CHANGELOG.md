@@ -12,6 +12,13 @@ A `MINOR` verzió minden lezárt projektfázisnál lép
 ## [Unreleased] — Nem kiadott
 
 ### Hozzáadva
+- **Fázis 12 — a pilot (P0) mérése** (2026-12-09, `ibm_kingston`, a szerző külön jóváhagyásával; 67 QPU-s, a keret 208 → 275 s): egy Sampler-job 17 áramkörrel és a híd-mérés két Estimator-jobja. Az előrejelzés-fájl commitja megelőzte a jobot; az önellenőrzés átment. Eredmények a terv 5.7 fejezetében: a saját kiolvasási mátrix irányonként jelentősen eltér a közölt adattól; a Sampler költsége 0,285 ms/lövés; a szolgáltató **nem a beküldés sorrendjében** futtat (a kalibráció a H₂-méréssel összefésülve készül); a késleltetést és a tükör-áramkört elfogadja; a Sampler és az Estimator a zajon belül ugyanazt méri. A pilot egyetlen blokk: a gép − modell eltéréséből következtetés nem vonható le, és a próbába nem számít bele. Adatok: [`docs/figures/data/f12/`](docs/figures/data/f12/README.md).
+- **Fázis 12.A-teljes — elemző kód és adatcsomag** (2026-12-09; kvóta nélkül; terv: [`docs/plan/phase_12.md`](docs/plan/phase_12.md) 10. fejezet, K6–K9):
+  - `vqebd.heron_jit_analysis` + `scripts/analyze_heron_jit.py` — a H12 (a Fázis 11 `tost_equivalence` függvényével), a megállási szabály és az F1–F8 leíró eredmények, **a sorozat előtt megírva**, mesterséges sorozaton tesztelve; az elemzés megáll, ha egy előrejelzés-fájl a beküldés óta megváltozott; a pilot soha nem kerül a próbába.
+  - `scripts/heron_jit_running_model.py` — a modell újraszámolása a job indulásakor érvényes (történeti) kalibrációval (F8; csak olvasás).
+  - `vqebd.heron_jit_power` + `scripts/heron_jit_power.py` — a terv 3. fejezetének számításai tesztelt formában; az újraszámolt értékek egyeznek a tervvel ([`design_checks.json`](docs/figures/data/f12/design_checks.json)).
+  - **Adatcsomag:** JSON Schema a blokk- és előrejelzés-fájlokhoz, angol mezőleírás és `README` ([`f12/`](docs/figures/data/f12/README.md)); lapos CSV-export (`scripts/export_f12_tidy.py`), amelyből az energia a projekt kódja nélkül visszaszámolható; az áramkörök QPY-másolata; **a Fázis 11 adata is** leírva és exportálva ([`f11/SCHEMA.md`](docs/figures/data/f11/SCHEMA.md)), a kiadott fájlok bájtra változatlanok (`SHA256SUMS`).
+  - [`TP-F12`](docs/testing/TP-F12_heron_jit.md) — a Fázis 12 tesztterve.
 - **Fázis 12.A-min — a pilot kódja** (2026-12-09; kvóta nélkül, hardveres futtatás nem történt; terv: [`docs/plan/phase_12.md`](docs/plan/phase_12.md) 10. fejezet, K1–K5):
   - `vqebd.heron_jit` — a Fázis 12 protokollja; a blokk 17 áramköre (saját kiolvasási kalibráció a mérés előtt és után, H₂-mérés Z- és X-bázisban, tükör-áramkör, koherencia-próba); a pár 4 × 4-es kiolvasási mátrixa a gyakoriságokból; energia a bitstring-gyakoriságokból; egzakt (mintavétel nélküli) modellszámítás; az előrejelzés-fájl és a blokk kiértékelése mint ennek és a mért gyakoriságoknak a rögzített függvénye.
   - `vqebd.git_state` — a commitolt előrejelzés-fájl ellenőrzése `git` program nélkül (a futtató konténerben nincs `git`).
@@ -29,9 +36,10 @@ A `MINOR` verzió minden lezárt projektfázisnál lép
 - Külön, kisebb dashboard-image; a körméret (és CX-szám) tárolása (séma v4); platformonkénti bontás a dashboardon;
   böngészős képernyőképek; telepítés másik gépen vagy VM-en; valódi, független külső telepítési próba.
 - **Fázis 10** — közösségi visszacsatolás (bejelentések, Metriq-beküldés, új ciklusok).
-- **Fázis 12** — a szerző által 2026-12-09-én jóváhagyott terv: [`docs/plan/phase_12.md`](docs/plan/phase_12.md) (2.0.0).
-  Fő kérdés: a futás előtt, ugyanabban a jobban mért saját kiolvasási kalibrációval a zajmodell megfelel-e a Fázis 11
-  mércéjének (±3,0 mHa mindhárom geometrián); előbb pilot, majd egy 24 blokkos sorozat 2027 januárjától. Emellett:
+- **Fázis 12** — a szerző által 2026-12-09-én jóváhagyott terv: [`docs/plan/phase_12.md`](docs/plan/phase_12.md) (2.1.0).
+  Fő kérdés: az ugyanabban a jobban, a méréssel egy időben mért saját kiolvasási kalibrációval a zajmodell megfelel-e a
+  Fázis 11 mércéjének (±3,0 mHa mindhárom geometrián). A pilot lefutott; hátra: a protokoll befagyasztása (a szerző
+  jóváhagyásával), majd egy 24 blokkos sorozat 2027 januárjától. Emellett:
   aszimmetrikus kiolvasás a modellben, lövésenkénti bitstringek mentése, koherencia-próba (javaslatok: TR-F11 20–21.).
 
 ---

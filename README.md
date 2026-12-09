@@ -88,7 +88,7 @@ A Mitiq (GPL-3.0) opcionális, a Docker-image nem tartalmazza ([`NOTICE`](NOTICE
 
 ### ⚠️ A projekt állapota
 
-A projekt **`v1.1.0`**: a Fázis 0–9 (`v1.0.0`, az első publikált kiadás) és a Fázis 11 (a Heron-zajmodell validálása valódi hardveren, negatív eredménnyel) lezárult; hátra a Fázis 10 (közösségi visszacsatolás) és a következő fázis (javaslatok: TR-F11 20–21.).
+A projekt **`v1.1.0`**: a Fázis 0–9 (`v1.0.0`, az első publikált kiadás) és a Fázis 11 (a Heron-zajmodell validálása valódi hardveren, negatív eredménnyel) lezárult; hátra a Fázis 10 (közösségi visszacsatolás). **Folyamatban a Fázis 12** (a `v1.2.0` felé): saját kiolvasási kalibrációval megjósolja-e a zajmodell a gépet — a terv jóváhagyva, a pilot 2026-12-09-én lefutott, a 24 blokkos sorozat 2027 januárjára tervezett ([`phase_12.md`](docs/plan/phase_12.md)).
 A VQE-mag működik három platformon (Qiskit, Cirq, qsim), véges lövésszámmal (L3a), kalibrációs
 zajmodellen (L3b), éles fizikai méréssel az IBM 156-qubites Heron QPU-ján
 (`ibm_kingston`, L5), ISA-szintű Zero-Noise Extrapolation hibaenyhítéssel (L4, a
@@ -443,6 +443,9 @@ Részletes útmutató: **[`docs/00_setup.md`](docs/00_setup.md)** (Fázis 0), a 
 | [`docs/plan/phase_09.md`](docs/plan/phase_09.md) | A Fázis 9 részletes terve |
 | [`docs/plan/phase_11.md`](docs/plan/phase_11.md) | **A Fázis 11 terve (jóváhagyva 2026-11-02; a mérések lezárva):** a Heron-zajmodell validálása, a hardveres mérések az ingyenes keretbe darabolva |
 | [`docs/testing/TR-F11_heron_modell.md`](docs/testing/TR-F11_heron_modell.md) | **A Fázis 11 jegyzőkönyve:** H1 elutasítva, H2 igaz; érzékenységi vizsgálatok, korlátok |
+| [`docs/plan/phase_12.md`](docs/plan/phase_12.md) | **A Fázis 12 terve (jóváhagyva 2026-12-09; folyamatban):** saját kiolvasási kalibráció ugyanabban a jobban; a pilot eredménye az 5.7 fejezetben |
+| [`docs/testing/TP-F12_heron_jit.md`](docs/testing/TP-F12_heron_jit.md) | **A Fázis 12 tesztterve** |
+| [`docs/figures/data/f12/README.md`](docs/figures/data/f12/README.md) | **A Fázis 12 mérési adatainak leírása (angolul):** séma, lapos CSV, áramkörök; a Fázis 11 adata: [`f11/SCHEMA.md`](docs/figures/data/f11/SCHEMA.md) |
 | [`docs/01m_multiplatform.md`](docs/01m_multiplatform.md) | **Többplatformos validáció: mit ad, és mit nem** |
 | [`docs/01b_noisy_simulation.md`](docs/01b_noisy_simulation.md) | **Zajos és véges lövésszámú szimuláció (L3a / L3b)** |
 | [`docs/02_hardware_run.md`](docs/02_hardware_run.md) | **Valódi hardveres futtatás IBM Heron QPU-n (L5)** |
@@ -620,7 +623,7 @@ Mitiq (GPL-3.0) is optional and not part of the Docker image ([`NOTICE`](NOTICE)
 
 ### ⚠️ Project Status
 
-The project is **`v1.1.0`**: Phases 0–9 (`v1.0.0`, the first published release) and Phase 11 (validating the Heron noise model on real hardware, with a negative result) are complete; Phase 10 (community feedback) and the next phase (proposals: TR-F11 §§20–21) remain.
+The project is **`v1.1.0`**: Phases 0–9 (`v1.0.0`, the first published release) and Phase 11 (validating the Heron noise model on real hardware, with a negative result) are complete; Phase 10 (community feedback) remains. **Phase 12 is in progress** (towards `v1.2.0`): does the noise model predict the device when it uses our own readout calibration — plan approved, pilot measured on 2026-12-09, a 24-block series is planned for January 2027 ([`phase_12.md`](docs/plan/phase_12.md), in Hungarian).
 The VQE core works across three platforms (Qiskit, Cirq, qsim), with finite-shot noise (L3a),
 calibration device noise (L3b), physical hardware measurement on IBM's 156-qubit
 Heron QPU (`ibm_kingston`, L5) and ISA-level Zero-Noise Extrapolation error
@@ -982,6 +985,9 @@ Detailed guide: **[`docs/00_setup.md`](docs/00_setup.md)** (Phase 0); for the co
 | [`docs/plan/phase_09.md`](docs/plan/phase_09.md) | Detailed Phase 9 plan |
 | [`docs/plan/phase_11.md`](docs/plan/phase_11.md) | **Phase 11 plan (approved 2026-11-02; measurements completed; in Hungarian):** validating the Heron noise model, hardware runs split to fit the free quota |
 | [`docs/testing/TR-F11_heron_modell.md`](docs/testing/TR-F11_heron_modell.md) | **Phase 11 report (in Hungarian):** H1 rejected, H2 supported; sensitivity analyses, limitations |
+| [`docs/plan/phase_12.md`](docs/plan/phase_12.md) | **Phase 12 plan (approved 2026-12-09; in progress; in Hungarian):** own readout calibration in the same job; pilot results in section 5.7 |
+| [`docs/testing/TP-F12_heron_jit.md`](docs/testing/TP-F12_heron_jit.md) | **Phase 12 test plan (in Hungarian)** |
+| [`docs/figures/data/f12/README.md`](docs/figures/data/f12/README.md) | **Description of the Phase 12 measurement data (in English):** schema, flat CSV tables, circuits; Phase 11 data: [`f11/SCHEMA.md`](docs/figures/data/f11/SCHEMA.md) |
 | [`docs/01m_multiplatform.md`](docs/01m_multiplatform.md) | **Multi-platform validation: what it buys, what it doesn't** |
 | [`docs/01b_noisy_simulation.md`](docs/01b_noisy_simulation.md) | **Noisy and finite-shot simulation (L3a / L3b)** |
 | [`docs/02_hardware_run.md`](docs/02_hardware_run.md) | **Real physical hardware execution on IBM Heron QPU (L5)** |

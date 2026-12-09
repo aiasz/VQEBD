@@ -242,3 +242,11 @@ def test_a_failed_query_keeps_the_previous_valid_record(
     record = json.loads((tmp_path / "calibration_age.json").read_text("utf-8"))["blocks"][0]
     assert record["age_h"] == pytest.approx(85.83, abs=0.01)  # a jó érték megmaradt
     assert "átmeneti hiba" in record["reused_after_error"]
+
+
+def test_first_job_running_also_reads_a_phase_12_block() -> None:
+    """A Fázis 12 blokkja egyetlen jobból áll (``job``), nem ``runs`` listából."""
+    block = {"block": "J1", "job": {"timestamps": {"running": "2027-01-05T09:05:02.5Z"}}}
+    assert first_job_running(block).isoformat() == "2027-01-05T09:05:02.500000+00:00"
+    with pytest.raises(ValueError, match="J1"):
+        first_job_running({"block": "J1", "job": {"timestamps": {}}})
