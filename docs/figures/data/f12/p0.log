@@ -1,0 +1,17 @@
+Blokk P0 (pilot): 17 áramkör, 98304 lövés egy Sampler-jobban + híd-mérés (Estimator nyers + TREX)
+Becsült QPU-igény: 69.0 s (a kapu 86.2 s-mal számol)
+Kvóta: {"usage_consumed_seconds": 208, "usage_limit_seconds": 600, "usage_remaining_seconds": 392, "usage_limit_reached": false, "usage_period": {"start_time": "2026-11-11T13:26:40.569Z", "end_time": "2026-12-09T13:26:40.569Z"}, "time_available_at": null}
+Fizikai qubitek: [1, 2] (logikai 0. és 1. qubit; a protokollban rögzítve)
+Sampler-job beküldve: dccle62hqbjc73ackvd0
+  job dccle62hqbjc73ackvd0: 28 QPU-s; önellenőrzés: True
+  híd-mérés, szint 0: job dcclf8qhqbjc73acl0hg, 15 QPU-s
+  híd-mérés, szint 1: job dcclfiftgevs73f13jm0, 24 QPU-s
+Mentve: docs/figures/data/f12/p0.json és docs/figures/data/f12/p0_shots.npz
+  modell (MS-előtte): 0.735: +21.34, 1.5: +11.42, 2.0: +11.45
+  modell (MS-együtt): 0.735: +23.06, 1.5: +12.24, 2.0: +12.13
+  modell (MSf): 0.735: +22.63, 1.5: +12.02, 2.0: +11.91
+  modell (MK): 0.735: +24.17, 1.5: +13.30, 2.0: +13.54
+  modell (MKa): 0.735: +21.91, 1.5: +12.57, 2.0: +13.21
+  modell (no_readout): 0.735: +6.41, 1.5: +2.93, 2.0: +2.61
+  gép (nyers): 0.735: +27.73, 1.5: +16.92, 2.0: +11.37
+exit=0
