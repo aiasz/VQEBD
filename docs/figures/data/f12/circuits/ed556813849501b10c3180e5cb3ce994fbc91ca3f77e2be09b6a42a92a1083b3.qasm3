@@ -1,0 +1,10 @@
+OPENQASM 3.0;
+include "stdgates.inc";
+bit[2] c;
+qubit[156] q;
+x q[1];
+delay[12496dt] q[1];
+x q[2];
+delay[12496dt] q[2];
+c[0] = measure q[1];
+c[1] = measure q[2];
