@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "description": "Frozen circuits of the Phase 12 series: SHA-256 of the OpenQASM 3 text of the circuit in each slot, taken from the pilot block. Slot key: role|bond|basis|prepared_state ('-' where not applicable; bond in angstrom). Every series block (J1...J24) must run exactly these circuits; the runner refuses a block whose freshly built circuits differ.",
+  "source_block": "P0",
+  "digest": "sha256 of the OpenQASM 3 text (the file name in this directory)",
+  "slots": {
+    "cal_after|-|-|0": "e6cdf5d4bff5a2fb87efe26132026b1e1c12322b3ff3b49eea793175a8830a26",
+    "cal_after|-|-|1": "be492a2afa9c32c8b4445108d1f303a19fdbead546073f1f6bb1be5739329356",
+    "cal_after|-|-|2": "21a313711fd4e725ca0a9a0516fbdc957edc9720718e4776218ce49c3dcf64c2",
+    "cal_after|-|-|3": "179f1d5d9902e0dc4346c19c86981d3648f2f01d918da7c8a4d48b1dd051a5c4",
+    "cal_before|-|-|0": "e6cdf5d4bff5a2fb87efe26132026b1e1c12322b3ff3b49eea793175a8830a26",
+    "cal_before|-|-|1": "be492a2afa9c32c8b4445108d1f303a19fdbead546073f1f6bb1be5739329356",
+    "cal_before|-|-|2": "21a313711fd4e725ca0a9a0516fbdc957edc9720718e4776218ce49c3dcf64c2",
+    "cal_before|-|-|3": "179f1d5d9902e0dc4346c19c86981d3648f2f01d918da7c8a4d48b1dd051a5c4",
+    "echo|-|-|-": "03c6e81ec4d14c41158aa007b12a287e9e13435585157a80ef1f9404e459447c",
+    "h2|0.735|X|-": "5ba34252040df40d6f076b02cde68270d703b7b641fa53e4df1f7f79e5e1dfcc",
+    "h2|0.735|Z|-": "67a54de7775566eea6c8628ae54ee3060f0d65353b3cc6d453601a27844b4971",
+    "h2|1.5|X|-": "4a43aff245698ef02482814a46a53ed4308cbc0642d2cd2ac1c5622a677bb349",
+    "h2|1.5|Z|-": "a55d3b8ce311c06575f0f7999dcf7976466127b6522dee030028da0534ddf45a",
+    "h2|2.0|X|-": "c7767f029e80efd60f5570c01b4b09db922c3e5d3d23994589901bf714f080d6",
+    "h2|2.0|Z|-": "9d09e088dc1b657c6a35b3687c00479686e7269af25e828c4448a9c84da6a250",
+    "mirror|0.735|Z|-": "4ef743f8cf3a5e0a7630b4d210d4d7e5261a108f33635b88a6955052bb3fce64",
+    "t1|-|-|-": "ed556813849501b10c3180e5cb3ce994fbc91ca3f77e2be09b6a42a92a1083b3"
+  }
+}

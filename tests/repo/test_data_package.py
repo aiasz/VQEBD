@@ -12,6 +12,7 @@ import csv
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -43,8 +44,26 @@ def _json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+_F12_BLOCK_FILE = re.compile(r"^(p0|j[1-9][0-9]?)\.json$")
+"""Csak a blokkfájlok: a megőrzött kísérletek (``j3_megszakadt_1.partial.json``,
+``j3_onellenorzes_1.json``) nem a sorozat blokkjai."""
+
+
 def _f12_blocks(data: Path) -> list[Path]:
-    return sorted(p for p in (data / "f12").glob("[pj][0-9]*.json") if ".partial" not in p.name)
+    return sorted(p for p in (data / "f12").iterdir() if _F12_BLOCK_FILE.match(p.name))
+
+
+def test_only_block_files_count_as_blocks() -> None:
+    for name in ("p0.json", "j1.json", "j24.json"):
+        assert _F12_BLOCK_FILE.match(name)
+    for name in (
+        "j3_onellenorzes_1.json",
+        "j3_megszakadt_1.partial.json",
+        "j3.partial.json",
+        "j01.json",
+        "p0_shots.npz",
+    ):
+        assert not _F12_BLOCK_FILE.match(name)
 
 
 def _f11_blocks(data: Path) -> list[Path]:
@@ -210,6 +229,35 @@ def test_every_executed_circuit_is_stored_under_its_own_digest(data: Path) -> No
                 by_slot.setdefault(slot, set()).add(circuit["sha256"])
     # a sorozat minden blokkja ugyanazokat az áramköröket futtatta (a pilot a befagyasztás előtti)
     assert all(len(digests) == 1 for digests in by_slot.values())
+
+
+def _slot(circuit: dict[str, Any]) -> str:
+    bond = "-" if circuit["bond"] is None else str(float(circuit["bond"]))
+    basis = "-" if circuit["basis"] is None else str(circuit["basis"])
+    state = "-" if circuit["prepared_state"] is None else str(int(circuit["prepared_state"]))
+    return f"{circuit['role']}|{bond}|{basis}|{state}"
+
+
+def test_the_circuit_manifest_is_the_pilot_and_every_series_block_ran_it(data: Path) -> None:
+    """A befagyasztott áramkörök jegyzéke (``circuits/MANIFEST.json``): a pilot 17 áramköre
+    szerep, geometria, bázis és előkészített állapot szerint — a sorozat ettől nem térhet el."""
+    path = data / "f12" / "circuits" / "MANIFEST.json"
+    raw = path.read_bytes()
+    assert b"\r" not in raw and raw.endswith(b"\n")
+    manifest = json.loads(raw)
+    slots = manifest["slots"]
+    assert list(slots) == sorted(slots) and len(slots) == 17
+    assert len(set(slots.values())) == 13
+    pilot = _json(data / "f12" / "p0.json")
+    assert manifest["source_block"] == pilot["block"] == "P0"
+    assert slots == {_slot(c): c["sha256"] for c in pilot["circuits"]}
+    for digest in slots.values():
+        assert (data / "f12" / "circuits" / f"{digest}.qasm3").is_file()
+    for path in _f12_blocks(data):
+        block = _json(path)
+        if block["kind"] == "pilot":
+            continue
+        assert {_slot(c): c["sha256"] for c in block["circuits"]} == slots, path.name
 
 
 def test_phase_11_data_files_are_byte_identical_to_the_released_ones(data: Path) -> None:

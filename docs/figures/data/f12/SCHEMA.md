@@ -34,18 +34,23 @@ resulting distribution.
 | `kind` | string | `pilot` or `confirmatory` (a series block; only these enter the confirmatory test) |
 | `vqebd_version` | string | version of the project code that ran the block |
 | `protocol_fingerprint` | string | SHA-256 of the protocol parameters (shots, delays, qubits, seed, decision rule …) |
-| `timestamp` | string | UTC time when the block file was written |
+| `timestamp` | string | UTC time when the block file was written, right after the job. In a recovered block (see `recovered`): the submission time, because the file was written later (`recovery_utc`) |
 | `backend` | string | IBM Quantum backend name |
 | `seed` | integer | seed of the classical preparation and of the transpiler |
 | `physical_qubits` | [int, int] | the fixed physical qubit pair of the protocol |
 | `logical_to_physical` | [int, int] | physical qubit of logical qubit 0 and 1 in the executed circuits |
 | `clbit_of_logical_qubit` | [int, int] | classical bit holding logical qubit 0 and 1 (always `[0, 1]`) |
-| `sampler_options` | object | Sampler settings: twirling and dynamical decoupling (all off) |
+| `sampler_options` | object | the Sampler settings the runner **requests**: twirling and dynamical decoupling (all off) |
+| `execution_settings` | object or null | what actually ran (from the series on; absent in the pilot): `sampler_options` = dump of the real options object of the Sampler at submission — a value shown as `"Unset"` was left to the provider's default; `backend` = `default_rep_delay` (s, the delay between shots that applies when `rep_delay` is unset), `rep_delay_range` (s) and `dt` (s) as reported by the backend. `null` where a value could not be read |
+| `software` | object or null | software that built and submitted the job (from the series on): versions of `python`, `qiskit`, `qiskit_ibm_runtime`, `qiskit_aer`, `numpy`, `scipy`, `vqebd`, and `code_commit` = the Git `HEAD` commit at submission (`null` if unreadable). The runner verifies that the forecast file is committed unchanged; it does **not** verify that the code in the working tree equals `code_commit` |
+| `submitted_utc` | string or null | UTC time right after the job was submitted (from the series on) |
+| `previous_attempts` | array | earlier attempts of the same block that were preserved under another name (see "Other files"): `file` and the `job_id` of that attempt; empty if there were none (from the series on) |
+| `recovered`, `recovery_utc`, `recovery_software` | true, string, object | present **only** if the block file was not written by the run that submitted the job, but later by `--recover` (the result did not arrive, or the evaluation failed): the job was **not** measured again; the result was fetched from the provider by `job.job_id` (only if the provider reported the job as done) or taken from the counts already saved, and went through the same evaluation. `recovery_utc` = when the file was written; `recovery_software` = software that evaluated it (same fields as `software`). In a recovered block `calibration_after`, `quota_after` and `bridge` are `null`, and `job.wall_time_s` is `null` when the result was fetched by job id |
 | `forecast` | object | proof that the forecast preceded the job: `path`, `sha256` of the forecast file, `created_utc`, `age_hours_at_submission`, Git `commit`, `commit_time_utc`, `pushed` |
-| `quota_before`, `quota_after` | object | QPU usage of the account before and after the block (seconds, rolling 28 days) |
-| `calibration_before`, `calibration_after` | object | **published** calibration of the qubit pair just before submission and after the job (see "Calibration snapshot") |
-| `job` | object | `job_id`; `wall_time_s`; `quantum_seconds` (billed QPU time) and whether it is final (`usage_final`); `timestamps` (`created`, `running`, `finished`); `execution_spans`: list of `{start, stop, size, pub_indices}` — which circuits ran in which time span, `size` = shots; `calibration_precedes_measurement`: `true`/`false` if the spans prove the order, `null` if they do not |
-| `shots_file` | string | name of the per-shot file (`.npz`) |
+| `quota_before`, `quota_after` | object or null | QPU usage of the account before and after the block (seconds, rolling 28 days) |
+| `calibration_before`, `calibration_after` | object or null | **published** calibration of the qubit pair just before submission and after the job (see "Calibration snapshot") |
+| `job` | object | `job_id`; `wall_time_s` (submission to result, as seen by the runner; may be `null`); `quantum_seconds` (billed QPU time) and whether it is final (`usage_final`); `timestamps` (`created`, `running`, `finished`); `execution_spans`: list of `{start, stop, size, pub_indices}` — which circuits ran in which time span, `size` = shots; `start` and `stop` are **UTC written without a time-zone marker** (e.g. `2026-12-09T13:28:07.962134`; in the pilot they lie between the `running` and `finished` time of the job, which carry the `Z` marker); `calibration_precedes_measurement`: `true`/`false` if the spans prove the order, `null` if they do not |
+| `shots_file` | string or null | name of the per-shot file (`.npz`); recorded only if the file was really written — `null` if the per-shot data could not be saved (the counts are complete either way) |
 | `circuits` | array of 17 | per circuit: `index`; `role`; `bond` (Å, H₂ and mirror circuits); `basis` (`Z`/`X`); `prepared_state` (0–3, calibration circuits); `shots`; `sha256` of the OpenQASM 3 text; `counts` (bitstring → number of shots) |
 | `evaluation` | object | the fixed evaluation of the block (see below) |
 | `bridge` | object or null | pilot only: the same circuits measured with the Phase 11 Estimator path (`runs`, and `hardware_mha.raw` / `hardware_mha.trex` per bond) |
@@ -72,6 +77,9 @@ resulting distribution.
 | `qubits.<n>` | `t1_s`, `t2_s`; `readout_error` = `measure_error` (symmetric); `prob_meas1_prep0`, `prob_meas0_prep1`; `sx_error`, `x_error`; `readout_length_s`; `readout_calibrated` (time the readout values were measured) |
 | `cz_errors` | error of the two-qubit gate per direction (`"1-2"`, `"2-1"`) |
 | `dt_s` | time resolution of the device (s) |
+| `instructions` | from the series on (absent in the pilot): every instruction of the device that acts only on the qubit pair — `name` (`cz`, `sx`, `x`, `rz`, `id`, `measure`, `reset`, `delay` …), `qubits` (physical, in the direction of the instruction), `error` (probability) and `duration_s`; `null` where the provider gives no value |
+
+With `instructions`, the `t1_s`/`t2_s` of the two qubits and `dt_s`, the gate and coherence noise model of the pair can be rebuilt **without asking the provider**: build a Qiskit `Target` with these instruction properties and qubit properties and pass it to `NoiseModel.from_backend(..., readout_error=False)`. The project test `test_the_noise_model_can_be_rebuilt_from_the_stored_snapshot_alone` does exactly this and gets the same output distributions as from the backend object. For the pilot, whose snapshot has no `instructions`, the gate durations must be taken from the provider's calibration history.
 
 ## Forecast file (`forecast/p0.json`, `forecast/jN.json`)
 
@@ -92,7 +100,20 @@ file and the measured counts.
 | `points` | array | per bond length: `bond_length` (Å); `theta_star` (circuit parameters); `pauli_labels` and `pauli_coeffs` (qubit Hamiltonian, hartree); `energy_offset_ha` (added to the electronic energy to get the total energy); `full_ci_ha` (exact reference energy) |
 | `circuits` | array of 17 | as in the block file, without counts; `pre_readout_distribution`: exact output distribution of the circuit under the gate/coherence noise model, **before** readout error, indexed by `2·bit(q1) + bit(q0)` |
 | `models_mha` | object | predictions that need no own measurement: `MK`, `MKa`, `no_readout` |
-| `naive_mha` | object or null | naive forecasts from the earlier series blocks (`null` for the pilot and for `J1`) |
+| `naive_mha` | object or null | naive forecasts from the earlier series blocks (`null` for the pilot and for `J1`). The runner refuses to submit a block whose forecast was not computed from **all** earlier blocks |
+| `software` | object | software that computed the forecast (from the series on; absent in the pilot): same fields as `software` in the block file; `code_commit` = the Git `HEAD` commit when the dry run ran, i.e. the commit **before** the one that contains the forecast file |
+
+## Other files
+
+| File | Content |
+|---|---|
+| `circuits/MANIFEST.json` | the **frozen circuits** of the series: `slots` maps `role\|bond\|basis\|prepared_state` (`-` where a field does not apply; e.g. `h2\|1.5\|X\|-`, `cal_before\|-\|-\|3`) to the SHA-256 of the OpenQASM 3 text of the circuit the pilot ran in that slot (`source_block`). The runner refuses a series block — the dry run as well as the submission — if any circuit it builds differs from the manifest. The slot key does not contain the position in the job, because even-numbered blocks run the bond lengths in reverse order. The text of the circuits is byte-reproducible only in the pinned environment of the project image (`PYTHONHASHSEED=0`); with a random hash seed the same parameters and the same transpiled ansatz give a different text for the H₂ and mirror circuits, and the runner refuses the block |
+| `jN.partial.json` | written by the runner right after submission and deleted when the block file is complete; it exists only while a block is unfinished. It binds the job to its forecast: `job_id`, `submitted_utc`, `forecast` (as in the block file), `circuit_digests`, and — once the result arrived — the `circuits` with their counts. `--recover` completes the block from it without submitting a job |
+| `jN_megszakadt_K.partial.json` | ("megszakadt" = interrupted) the partial file of an attempt whose job did **not** produce a result (failed or cancelled at the provider), preserved before the block was run again; *K* = 1, 2, … |
+| `jN_onellenorzes_K.json`, `jN_onellenorzes_K_shots.npz` | ("önellenőrzés" = self-check) the complete block file and per-shot data of an attempt whose self-check failed (`evaluation.self_check.passed` = false), preserved before the block was run again. The runner does not start block *N*+1 while `jN.json` has a failed self-check |
+| `SERIES_ENDED.json` | present **only** if the series ended before its 24 planned blocks: the author's written declaration, `{"declared_utc", "last_block", "reason", "description"}`. `reason` is one of the four external reasons fixed in the plan before the series (`device_retired`, `device_unavailable`, `access_terminated`, `end_date_reached`); results are never a reason. The analysis gives a verdict for fewer than 24 blocks only with this file (and at least 16 blocks); it refuses a declaration that does not name the last stored block, that is dated before the job of that block, or that invokes the end date (2027-04-30) before that date |
+
+Preserved attempts are listed in `previous_attempts` of the final block file. They are not block files: the analysis, the flat tables and the schema test read only `p0.json` and `jN.json`.
 
 ## Flat tables (CSV, UTF-8, LF line ends, written by `scripts/export_f12_tidy.py`)
 

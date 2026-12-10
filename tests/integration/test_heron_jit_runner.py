@@ -9,6 +9,7 @@ Szerző: Kormos Attila · Megvalósítás MI-eszközzel: Claude (Anthropic) — 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import importlib.util
 import json
 import sys
@@ -38,6 +39,21 @@ GOOD_STATE = {
     "matches_head": True,
     "pushed": True,
 }
+METRICS = {
+    "usage": {"quantum_seconds": 30, "status": "complete"},
+    "timestamps": {"created": "c", "running": "r", "finished": "f"},
+}
+
+
+def _place_manifest(data_dir: Path, repo_root: Path) -> Path:
+    """A befagyasztott áramkörök jegyzéke a teszt adatkönyvtárába (a valódi, a pilotból)."""
+    source = repo_root / "docs" / "figures" / "data" / "f12" / "circuits" / "MANIFEST.json"
+    if not source.is_file():
+        pytest.skip("a mérési adat nincs a szállított image-ben")
+    target = data_dir / "circuits" / "MANIFEST.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(source.read_bytes())
+    return target
 
 
 @pytest.fixture(scope="module")
@@ -82,6 +98,7 @@ class FakeService:
     def __init__(self, backend: Any, consumed: float = 100.0) -> None:
         self._backend = backend
         self.consumed = consumed
+        self.jobs: dict[str, Any] = {}
 
     def usage(self) -> dict[str, Any]:
         return {"usage_consumed_seconds": self.consumed, "usage_limit_seconds": 600.0}
@@ -90,11 +107,9 @@ class FakeService:
         return self._backend
 
     def job(self, job_id: str) -> Any:
-        metrics = {
-            "usage": {"quantum_seconds": 30, "status": "complete"},
-            "timestamps": {"created": "c", "running": "r", "finished": "f"},
-        }
-        return SimpleNamespace(metrics=lambda: metrics)
+        if job_id in self.jobs:
+            return self.jobs[job_id]
+        return SimpleNamespace(metrics=lambda: dict(METRICS))
 
 
 @pytest.fixture
@@ -104,6 +119,7 @@ def env(
     prepared: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    repo_root: Path,
 ) -> SimpleNamespace:
     """A futtató hamis szolgáltatással és virtuális eszközzel; a számlálók a hívásokat rögzítik."""
     calls = SimpleNamespace(sampler=0, bridge=0, service=FakeService(fake_backend))
@@ -144,6 +160,7 @@ def env(
     monkeypatch.setenv("VQEBD_ALLOW_HARDWARE", "true")
     data_dir = tmp_path / "f12"
     data_dir.mkdir()
+    _place_manifest(data_dir, repo_root)
     (data_dir / "FROZEN").write_text(
         protocol_fingerprint(jit.PROTOCOL_F12) + "\n", encoding="utf-8"
     )
@@ -162,6 +179,7 @@ def forecast_text(
     fake_backend: Any,
     prepared: dict[str, Any],
     tmp_path_factory: pytest.TempPathFactory,
+    repo_root: Path,
 ) -> dict[str, str]:
     """Egy-egy szárazfutás előrejelzés-fájlja (J1 és P0) — a tesztek ezt másolják be."""
     patch = pytest.MonkeyPatch()
@@ -171,12 +189,24 @@ def forecast_text(
     try:
         for block in ("J1", "P0"):
             root = tmp_path_factory.mktemp(f"dry_{block.lower()}")
+            _place_manifest(root, repo_root)
             argv = ["--block", block, "--data-dir", str(root), "--repo-root", str(root)]
             assert runner_module.main([*argv, "--dry-run"]) == 0
             texts[block] = (root / "forecast" / f"{block.lower()}.json").read_text("utf-8")
     finally:
         patch.undo()
     return texts
+
+
+def _assert_matches_schema(repo_root: Path, document: dict[str, Any], name: str) -> None:
+    """A futtató kimenete megfelel a közzétett sémának (``block`` vagy ``forecast``)."""
+    import jsonschema  # type: ignore[import-untyped]
+
+    folder = repo_root / "docs" / "figures" / "data" / "f12" / "schema"
+    if not folder.is_dir():
+        pytest.skip("a mérési adat nincs a szállított image-ben")
+    schema = json.loads((folder / f"{name}.schema.json").read_text("utf-8"))
+    jsonschema.validate(document, schema)
 
 
 def _place_forecast(env: SimpleNamespace, text: str, block: str = "J1") -> Path:
@@ -200,7 +230,9 @@ def test_dry_run_writes_the_forecast_and_the_circuits_but_sends_nothing(
     assert forecast["protocol_fingerprint"] == protocol_fingerprint(jit.PROTOCOL_F12)
     files = {p.name for p in (env.data_dir / "circuits").iterdir()}
     digests = {c["sha256"] for c in forecast["circuits"]}
-    assert files == {f"{d}.qasm3" for d in digests} | {f"{d}.qpy" for d in digests}
+    assert files == (
+        {f"{d}.qasm3" for d in digests} | {f"{d}.qpy" for d in digests} | {"MANIFEST.json"}
+    )
     from qiskit import qpy
 
     digest = forecast["circuits"][4]["sha256"]  # a QPY-másolat ugyanaz az áramkör (terv 5.6)
@@ -261,6 +293,83 @@ def test_a_series_block_needs_the_previous_block(
 ) -> None:
     with pytest.raises(RuntimeError, match="J1"):
         env.run(block="J2")
+
+
+def test_the_next_block_is_refused_after_a_failed_self_check(env: SimpleNamespace) -> None:
+    """Terv 5.2: bukott önellenőrzés után a sorozat áll, amíg az ok ki nem derül."""
+    failed = {"block": "J1", "evaluation": {"self_check": {"passed": False}}}
+    (env.data_dir / "j1.json").write_text(json.dumps(failed), encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"önellenőrzés.*megáll"):
+        env.run(block="J2")
+    (env.data_dir / "j1.json").write_text(json.dumps({"block": "J1"}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="önellenőrzés"):
+        env.run(block="J2")  # ami nem igazolja az önellenőrzést, az sem elég
+    assert env.calls.sampler == 0
+
+
+# --- a befagyasztott áramkörök jegyzéke (terv 5.6) ----------------------------------------------
+
+
+def test_a_series_block_is_refused_when_a_circuit_differs_from_the_frozen_manifest(
+    env: SimpleNamespace, forecast_text: dict[str, str]
+) -> None:
+    """A sorozat minden blokkja ugyanazokat az áramköröket futtatja, mint a pilot."""
+    manifest_path = env.data_dir / "circuits" / "MANIFEST.json"
+    original = manifest_path.read_bytes()
+    manifest = json.loads(original)
+    assert len(manifest["slots"]) == 17 and len(set(manifest["slots"].values())) == 13
+    manifest["slots"]["h2|1.5|X|-"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"h2\|1\.5\|X"):
+        env.run("--dry-run")
+    assert not (env.data_dir / "forecast").exists()  # előrejelzés sem készül
+    _place_forecast(env, forecast_text["J1"])
+    with pytest.raises(RuntimeError, match="jegyzék"):
+        env.run()
+    assert env.calls.sampler == 0
+    (env.data_dir / "forecast" / "j1.json").unlink()
+    (env.data_dir / "forecast").rmdir()
+    assert env.run("--dry-run", block="P0") == 0  # a pilot a jegyzék forrása, nem tárgya
+
+    manifest_path.unlink()
+    with pytest.raises(RuntimeError, match="jegyzék"):
+        env.run("--dry-run")
+    manifest_path.write_bytes(original)
+    assert env.run("--dry-run") == 0
+    assert env.run("--dry-run", block="J2") == 0  # a váltakozó geometria-sorrend nem számít
+
+
+def test_dry_run_says_which_earlier_blocks_are_missing_for_the_naive_forecast(
+    env: SimpleNamespace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert env.run("--dry-run", block="J3") == 0
+    out = capsys.readouterr().out
+    assert "naiv" in out and "J1, J2" in out
+    forecast = json.loads((env.data_dir / "forecast" / "j3.json").read_text("utf-8"))
+    assert forecast["naive_mha"] is None
+
+
+def test_a_forecast_written_before_an_earlier_block_finished_cannot_be_submitted(
+    env: SimpleNamespace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A naiv jóslat az összes korábbi blokkból készül — a hiányosan írt előrejelzés nem elég."""
+    assert env.run("--dry-run", block="J2") == 0  # a J1 még nem futott le
+    assert "J1" in capsys.readouterr().out
+    forecast_file = env.data_dir / "forecast" / "j2.json"
+    assert json.loads(forecast_file.read_text("utf-8"))["naive_mha"] is None
+    hardware = {bond: {"raw_mha": 1 + i} for i, bond in enumerate(("0.735", "1.5", "2.0"))}
+    earlier = {"block": "J1", "evaluation": {"self_check": {"passed": True}, "hardware": hardware}}
+    (env.data_dir / "j1.json").write_text(json.dumps(earlier), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="naiv"):
+        env.run(block="J2")
+    assert env.calls.sampler == 0
+    assert env.run("--dry-run", block="J2") == 0  # friss előrejelzés, már a J1 ismeretében
+    naive = json.loads(forecast_file.read_text("utf-8"))["naive_mha"]
+    assert naive["N-előző"] == {"0.735": 1.0, "1.5": 2.0, "2.0": 3.0}
+    assert env.run(block="J2") == 0 and env.calls.sampler == 1
+    saved = json.loads((env.data_dir / "j2.json").read_text("utf-8"))
+    first = next(c for c in saved["circuits"] if c["role"] == "h2")
+    assert first["bond"] == 2.0  # páros blokk: csökkenő geometria-sorrend
 
 
 def test_submission_is_refused_without_a_forecast_file(env: SimpleNamespace) -> None:
@@ -353,6 +462,143 @@ def test_a_block_is_measured_saved_and_evaluated(
     with pytest.raises(RuntimeError, match="felülírás"):
         env.run()  # a lefutott blokk nem írható felül
     assert env.calls.sampler == 1
+    assert saved["previous_attempts"] == [] and "recovered" not in saved
+    assert saved["shots_file"] == "j1_shots.npz"
+
+
+def test_the_block_file_records_what_actually_ran(
+    env: SimpleNamespace, forecast_text: dict[str, str], fake_backend: Any, repo_root: Path
+) -> None:
+    """A beállítások és a szoftver a blokkfájlban — utólag nem pótolható adatok."""
+    _place_forecast(env, forecast_text["J1"])
+    assert env.run() == 0
+    saved = json.loads((env.data_dir / "j1.json").read_text("utf-8"))
+    settings = saved["execution_settings"]
+    assert settings["backend"] == {
+        "default_rep_delay": fake_backend.default_rep_delay,
+        "rep_delay_range": list(fake_backend.rep_delay_range),
+        "dt": fake_backend.dt,
+    }
+    assert settings["sampler_options"]["seed_simulator"] == 5  # a valódi objektum, nem konstans
+    software = saved["software"]
+    assert set(software) == {
+        "python",
+        "qiskit",
+        "qiskit_ibm_runtime",
+        "qiskit_aer",
+        "numpy",
+        "scipy",
+        "vqebd",
+        "code_commit",
+    }
+    import qiskit
+
+    assert software["qiskit"] == qiskit.__version__ and software["numpy"] == np.__version__
+    assert software["code_commit"] == "a" * 40
+    assert software["python"].count(".") == 2
+    dt.datetime.strptime(saved["submitted_utc"], "%Y-%m-%dT%H:%M:%SZ")
+    assert saved["calibration_before"]["instructions"]
+    _assert_matches_schema(repo_root, saved, "block")
+    forecast = json.loads(forecast_text["J1"])
+    assert set(forecast["software"]) == set(software) and forecast["calibration"]["instructions"]
+    _assert_matches_schema(repo_root, forecast, "forecast")
+
+
+def test_the_settings_dump_shows_what_was_set_and_what_was_left_to_the_provider(
+    runner_module: ModuleType, fake_backend: Any
+) -> None:
+    dump = runner_module.execution_settings(runner_module.make_sampler(fake_backend), fake_backend)
+    options = dump["sampler_options"]
+    assert options["twirling"]["enable_gates"] is False
+    assert options["twirling"]["enable_measure"] is False
+    assert options["dynamical_decoupling"]["enable"] is False
+    assert options["execution"] == {
+        "init_qubits": "Unset",
+        "rep_delay": "Unset",
+        "meas_type": "Unset",
+    }  # a szolgáltató alapértéke érvényes — ezért kell a backend default_rep_delay értéke is
+    json.dumps(dump)
+    bare = runner_module.execution_settings(SimpleNamespace(), SimpleNamespace())
+    assert bare == {
+        "sampler_options": None,
+        "backend": {"default_rep_delay": None, "rep_delay_range": None, "dt": None},
+    }
+
+
+def test_the_noise_model_can_be_rebuilt_from_the_stored_snapshot_alone(
+    runner_module: ModuleType, fake_backend: Any, prepared: dict[str, Any]
+) -> None:
+    """A pillanatkép a pár minden utasításának hibáját és idejét tartalmazza: ebből — a
+    szolgáltató megkérdezése nélkül — ugyanaz a zajmodell építhető fel (terv 5.6)."""
+    from qiskit import QuantumCircuit
+    from qiskit.circuit import Delay, Measure, Parameter, Reset
+    from qiskit.circuit.library import CZGate, IGate, RZGate, SXGate, XGate
+    from qiskit.providers import QubitProperties
+    from qiskit.transpiler import InstructionProperties, Target
+
+    snapshot = json.loads(json.dumps(jit.readout_snapshot(fake_backend, [1, 2], refresh=False)))
+    assert {(i["name"], tuple(i["qubits"])) for i in snapshot["instructions"]} >= {
+        ("cz", (1, 2)),
+        ("cz", (2, 1)),
+        ("sx", (1,)),
+        ("x", (2,)),
+        ("rz", (1,)),
+        ("measure", (2,)),
+    }
+    assert all(set(i["qubits"]) <= {1, 2} for i in snapshot["instructions"])
+    gates = {
+        "cz": CZGate(),
+        "id": IGate(),
+        "rz": RZGate(Parameter("t")),
+        "sx": SXGate(),
+        "x": XGate(),
+        "measure": Measure(),
+        "reset": Reset(),
+        "delay": Delay(Parameter("d")),
+    }
+    qubits = [QubitProperties(t1=1.0, t2=1.0)] + [
+        QubitProperties(t1=snapshot["qubits"][q]["t1_s"], t2=snapshot["qubits"][q]["t2_s"])
+        for q in ("1", "2")
+    ]
+    target = Target(num_qubits=3, dt=snapshot["dt_s"], qubit_properties=qubits)
+    grouped: dict[str, dict[tuple[int, ...], Any]] = {}
+    for entry in snapshot["instructions"]:
+        bare = entry["error"] is None and entry["duration_s"] is None
+        grouped.setdefault(entry["name"], {})[tuple(entry["qubits"])] = (
+            None
+            if bare
+            else InstructionProperties(error=entry["error"], duration=entry["duration_s"])
+        )
+    for name, properties in grouped.items():
+        target.add_instruction(gates[name], properties, name=name)
+    rebuilt = SimpleNamespace(
+        version=2, target=target, dt=target.dt, operation_names=list(target.operation_names)
+    )
+    rebuilt.name = "pillanatképből"
+
+    isa = jit.transpile_ansatz(
+        prepared["circuit"],
+        fake_backend,
+        seed_transpiler=prepared["seeds"].transpiler,
+        layout=[1, 2],
+    )
+    circuits = jit.build_block_circuits(
+        jit.block_plan(1), isa, runner_module.stored_points(prepared), fake_backend
+    )
+    small = []
+    for circuit in circuits:  # ugyanaz az áramkör egy háromqubites regiszteren
+        copy = QuantumCircuit(3, circuit.num_clbits)
+        for item in circuit.data:
+            copy.append(
+                item.operation,
+                [circuit.find_bit(q).index for q in item.qubits],
+                [circuit.find_bit(c).index for c in item.clbits],
+            )
+        small.append(copy)
+    expected = jit.exact_distributions(circuits, jit.build_exact_simulator(fake_backend), [1, 2])
+    again = jit.exact_distributions(small, jit.build_exact_simulator(rebuilt), [1, 2])
+    for one, other in zip(expected, again, strict=True):
+        assert np.allclose(one, other, atol=1e-12)
 
 
 def test_the_pilot_also_runs_the_bridge_measurement(
@@ -389,6 +635,346 @@ def test_a_failed_self_check_stops_the_series_but_keeps_the_data(
     assert saved["evaluation"]["self_check"]["passed"] is False
     assert saved["bridge"] is None and env.calls.bridge == 1  # előkészítve, de nem futott
     assert "önellenőrzés" in capsys.readouterr().err
+
+
+# --- lefutott job helyreállítása újramérés helyett (terv 6.) -------------------------------------
+
+
+def _lossy_sampler(
+    env: SimpleNamespace,
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    job_id: str = "lost-1",
+    outcome: Any = None,
+    status: str = "DONE",
+    fewer_shots: int = 0,
+    delivered: bool = False,
+) -> SimpleNamespace:
+    """Sampler, amelynek a jobja a „szolgáltatónál” lefut, de az eredménye nem ér vissza.
+
+    A lefutott job a hamis szolgáltatásból azonosító alapján lekérhető (``service.job``).
+    ``delivered``: az eredmény mégis megérkezik (a ``fewer_shots`` hibás lövésszámához).
+    """
+    inner = BackendSamplerV2(backend=_device(fake_backend), options={"seed_simulator": 5})
+    held = SimpleNamespace(result_calls=0, error=outcome or ConnectionError("megszakadt"))
+
+    def fetch() -> Any:
+        held.result_calls += 1
+        return held.job.result()
+
+    def lost() -> Any:
+        if delivered:
+            return held.job.result()
+        if isinstance(held.error, BaseException):
+            raise held.error
+        return None
+
+    def run(pubs: list[Any]) -> Any:
+        env.calls.sampler += 1
+        pubs = [(c, p, s - fewer_shots if i == 5 else s) for i, (c, p, s) in enumerate(pubs)]
+        held.job = inner.run(pubs)
+        env.calls.service.jobs[job_id] = SimpleNamespace(
+            status=lambda: status, result=fetch, metrics=lambda: dict(METRICS)
+        )
+        return SimpleNamespace(job_id=lambda: job_id, result=lost)
+
+    monkeypatch.setattr(env.module, "make_sampler", lambda backend: SimpleNamespace(run=run))
+    return held
+
+
+def _no_submission(env: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Innentől bármilyen beküldési kísérlet a teszt bukása."""
+
+    def forbidden(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a helyreállítás nem küldhet be jobot")
+
+    monkeypatch.setattr(env.module, "make_sampler", forbidden)
+    monkeypatch.setattr(env.module, "make_bridge", forbidden)
+    monkeypatch.delenv("VQEBD_ALLOW_HARDWARE", raising=False)
+
+
+def test_a_lost_result_leaves_a_partial_that_binds_the_job_to_its_forecast(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    forecast_path = _place_forecast(env, forecast_text["J1"])
+    _lossy_sampler(env, fake_backend, monkeypatch)
+    assert env.run() == env.module.EXIT_NO_RESULT == 5
+    assert not (env.data_dir / "j1.json").exists()
+    partial = json.loads((env.data_dir / "j1.partial.json").read_text("utf-8"))
+    assert partial["job_id"] == "lost-1" and partial["block"] == "J1" and partial["partial"]
+    assert partial["forecast"]["sha256"] == hashlib.sha256(forecast_path.read_bytes()).hexdigest()
+    assert partial["forecast"]["commit"] == "a" * 40
+    assert partial["forecast"]["commit_time_utc"] == GOOD_STATE["commit_time_utc"]
+    assert partial["circuit_digests"] == [
+        c["sha256"] for c in json.loads(forecast_text["J1"])["circuits"]
+    ]
+    dt.datetime.strptime(partial["submitted_utc"], "%Y-%m-%dT%H:%M:%SZ")
+    err = capsys.readouterr().err
+    assert "--recover" in err and "lost-1" in err
+    with pytest.raises(RuntimeError, match="--recover"):
+        env.run()  # újramérés helyett helyreállítás
+    assert env.calls.sampler == 1
+
+
+def test_a_missing_result_is_treated_like_a_lost_one(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A szolgáltató könyvtára üres eredménynél ``None``-t ad vissza — ez sem veszhet el."""
+    _place_forecast(env, forecast_text["J1"])
+    held = _lossy_sampler(env, fake_backend, monkeypatch)
+    held.error = "none"
+    assert env.run() == 5
+    assert json.loads((env.data_dir / "j1.partial.json").read_text("utf-8"))["job_id"] == "lost-1"
+
+
+def test_recover_fetches_the_finished_job_and_never_submits(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    repo_root: Path,
+) -> None:
+    """A lefutott job eredménye azonosító alapján lekérve — ugyanaz a mentés és kiértékelés."""
+    _place_forecast(env, forecast_text["J1"])
+    held = _lossy_sampler(env, fake_backend, monkeypatch)
+    assert env.run() == 5
+    partial = json.loads((env.data_dir / "j1.partial.json").read_text("utf-8"))
+    _no_submission(env, monkeypatch)
+    env.calls.service.consumed = 590.0  # a kvótakapu a helyreállítást nem érinti: nincs beküldés
+    stale = json.loads(forecast_text["J1"])  # a 6 órás korlát sem: a kötés a kivonat
+    assert env.run("--recover") == 0
+    assert env.calls.sampler == 1 and held.result_calls == 1
+    saved = json.loads((env.data_dir / "j1.json").read_text("utf-8"))
+    assert saved["recovered"] is True and saved["job"]["job_id"] == "lost-1"
+    dt.datetime.strptime(saved["recovery_utc"], "%Y-%m-%dT%H:%M:%SZ")
+    assert saved["forecast"] == partial["forecast"]
+    assert saved["job"]["quantum_seconds"] == 30 and saved["job"]["wall_time_s"] is None
+    counts = jit.counts_from_result(held.job.result())
+    assert [c["counts"] for c in saved["circuits"]] == counts
+    assert saved["evaluation"] == json.loads(json.dumps(jit.evaluate_block(stale, counts)))
+    assert saved["evaluation"]["self_check"]["passed"] is True
+    assert saved["shots_file"] == "j1_shots.npz" and (env.data_dir / "j1_shots.npz").is_file()
+    assert saved["bridge"] is None and saved["previous_attempts"] == []
+    assert saved["execution_settings"] == partial["execution_settings"]
+    assert saved["quota_before"] == partial["quota_before"]
+    assert saved["software"] == partial["software"]  # ami beküldte; a kiértékelőé külön mező
+    assert set(saved["recovery_software"]) == set(saved["software"])
+    assert saved["timestamp"] == saved["submitted_utc"] == partial["submitted_utc"]
+    assert saved["calibration_after"] is None and saved["quota_after"] is None
+    assert saved["calibration_before"] == partial["calibration_before"]
+    _assert_matches_schema(repo_root, saved, "block")
+    assert not (env.data_dir / "j1.partial.json").exists()
+    with pytest.raises(RuntimeError, match="már"):
+        env.run("--recover")  # a kész blokk nem írható felül
+
+
+@pytest.mark.parametrize("status", ["RUNNING", "QUEUED", "ERROR", "CANCELLED"])
+def test_recover_refuses_a_job_the_provider_does_not_report_as_done(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    status: str,
+) -> None:
+    _place_forecast(env, forecast_text["J1"])
+    held = _lossy_sampler(env, fake_backend, monkeypatch, status=status)
+    assert env.run() == 5
+    before = (env.data_dir / "j1.partial.json").read_bytes()
+    _no_submission(env, monkeypatch)
+    assert env.run("--recover") == 5
+    assert held.result_calls == 0  # az eredményt csak kész jobtól kérjük el
+    assert (env.data_dir / "j1.partial.json").read_bytes() == before
+    assert not (env.data_dir / "j1.json").exists()
+    assert status in capsys.readouterr().err
+
+
+def test_recover_refuses_an_empty_result(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _place_forecast(env, forecast_text["J1"])
+    _lossy_sampler(env, fake_backend, monkeypatch)
+    assert env.run() == 5
+    env.calls.service.jobs["lost-1"].result = lambda: None
+    before = (env.data_dir / "j1.partial.json").read_bytes()
+    assert env.run("--recover") == 5
+    assert (env.data_dir / "j1.partial.json").read_bytes() == before
+    assert not (env.data_dir / "j1.json").exists()
+
+
+def test_recover_needs_the_forecast_that_was_bound_to_the_job(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    forecast_path = _place_forecast(env, forecast_text["J1"])
+    held = _lossy_sampler(env, fake_backend, monkeypatch)
+    assert env.run() == 5
+    forecast_path.write_text(forecast_text["J1"] + " ", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="előrejelzés"):
+        env.run("--recover")
+    forecast_path.write_text(forecast_text["J1"], encoding="utf-8")
+
+    partial_path = env.data_dir / "j1.partial.json"
+    partial = json.loads(partial_path.read_text("utf-8"))
+    unbound = {k: v for k, v in partial.items() if k != "forecast"}
+    partial_path.write_text(json.dumps(unbound), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="kötés"):
+        env.run("--recover")  # régi részleges mentés: nem igazolható, melyik előrejelzésé
+    other = {**partial, "block": "J2"}
+    partial_path.write_text(json.dumps(other), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="J2"):
+        env.run("--recover")
+    partial_path.unlink()
+    with pytest.raises(RuntimeError, match="részleges"):
+        env.run("--recover")
+    assert held.result_calls == 0 and not (env.data_dir / "j1.json").exists()
+    with pytest.raises(SystemExit):
+        env.run("--recover", "--dry-run")
+
+
+def test_an_evaluation_error_keeps_the_data_and_recover_finalizes_it(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ha a kiértékelés a job után hibára fut, a mért adat megmarad, és később véglegesíthető."""
+    _place_forecast(env, forecast_text["J1"])
+
+    def singular(forecast: Any, counts: Any) -> Any:
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(env.module.jit, "evaluate_block", singular)
+        assert env.run() == env.module.EXIT_EVALUATION == 4
+    assert not (env.data_dir / "j1.json").exists()
+    partial = json.loads((env.data_dir / "j1.partial.json").read_text("utf-8"))
+    plan = jit.block_plan(1)
+    assert [sum(c["counts"].values()) for c in partial["circuits"]] == [s.shots for s in plan]
+    assert partial["forecast"]["sha256"] and len(partial["circuit_digests"]) == 17
+    assert (env.data_dir / "j1_shots.npz").is_file()
+    err = capsys.readouterr().err
+    assert "Singular matrix" in err and "--recover" in err
+    with pytest.raises(RuntimeError, match="J1"):
+        env.run(block="J2")  # a sorozat nem léphet tovább
+
+    _no_submission(env, monkeypatch)
+
+    def never(*args: Any) -> Any:
+        raise AssertionError("a gyakoriságok megvannak — az eredményt nem kell újra lekérni")
+
+    env.calls.service.jobs[partial["job_id"]] = SimpleNamespace(
+        status=never, result=never, metrics=lambda: dict(METRICS)
+    )
+    assert env.run("--recover") == 0  # a gyakoriságok a részleges mentésből, lekérés nélkül
+    saved = json.loads((env.data_dir / "j1.json").read_text("utf-8"))
+    assert saved["recovered"] is True
+    assert [c["counts"] for c in saved["circuits"]] == [c["counts"] for c in partial["circuits"]]
+    assert saved["evaluation"] == json.loads(
+        json.dumps(
+            jit.evaluate_block(
+                json.loads(forecast_text["J1"]), [c["counts"] for c in partial["circuits"]]
+            )
+        )
+    )
+    assert saved["shots_file"] == "j1_shots.npz"
+    assert saved["job"]["job_id"] == partial["job_id"] and saved["job"]["quantum_seconds"] == 30
+    assert not (env.data_dir / "j1.partial.json").exists()
+    assert env.calls.sampler == 1
+
+
+def test_recover_from_counts_does_not_name_a_shots_file_that_does_not_exist(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    repo_root: Path,
+) -> None:
+    _place_forecast(env, forecast_text["J1"])
+
+    def broken(forecast: Any, counts: Any) -> Any:
+        raise ValueError("üres táblázat")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(env.module.jit, "evaluate_block", broken)
+        assert env.run() == 4
+    (env.data_dir / "j1_shots.npz").unlink()
+    assert env.run("--recover") == 0
+    saved = json.loads((env.data_dir / "j1.json").read_text("utf-8"))
+    assert saved["shots_file"] is None
+    assert saved["job"]["wall_time_s"] > 0  # a mérés ideje a részleges mentésből
+    _assert_matches_schema(repo_root, saved, "block")
+
+
+def test_counts_that_do_not_add_up_to_the_planned_shots_are_kept_but_not_accepted(
+    env: SimpleNamespace,
+    forecast_text: dict[str, str],
+    fake_backend: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _place_forecast(env, forecast_text["J1"])
+    _lossy_sampler(
+        env, fake_backend, monkeypatch, job_id="short-1", fewer_shots=100, delivered=True
+    )
+    assert env.run() == 4
+    assert not (env.data_dir / "j1.json").exists()
+    partial = json.loads((env.data_dir / "j1.partial.json").read_text("utf-8"))
+    assert sum(partial["circuits"][5]["counts"].values()) == 8192 - 100
+    err = capsys.readouterr().err
+    assert "8092" in err and "8192" in err
+    assert env.run("--recover") == 4  # ugyanaz az adat: ettől nem lesz elfogadható
+    assert not (env.data_dir / "j1.json").exists()
+    assert (env.data_dir / "j1.partial.json").is_file()
+
+
+def test_earlier_attempts_of_a_block_are_recorded_in_its_file(
+    env: SimpleNamespace, forecast_text: dict[str, str]
+) -> None:
+    """Megőrzött megszakadt kísérlet és bukott önellenőrzésű blokk: a jobjuk nyoma megmarad."""
+    lost = {"block": "J1", "kind": "confirmatory", "partial": True, "job_id": "old-1"}
+    (env.data_dir / "j1_megszakadt_1.partial.json").write_text(json.dumps(lost), "utf-8")
+    failed = {
+        "block": "J1",
+        "job": {"job_id": "old-2"},
+        "evaluation": {"self_check": {"passed": False}},
+    }
+    (env.data_dir / "j1_onellenorzes_1.json").write_text(json.dumps(failed), "utf-8")
+    (env.data_dir / "j2_megszakadt_1.partial.json").write_text(
+        json.dumps({**lost, "block": "J2", "job_id": "other"}), "utf-8"
+    )
+    (env.data_dir / "j1_onellenorzes_regi.json").write_text(json.dumps(failed), "utf-8")
+    _place_forecast(env, forecast_text["J1"])
+    assert env.run() == 0  # a megőrzött fájlok nem tiltják az ismétlést; a szabálytalan nevű nem az
+    saved = json.loads((env.data_dir / "j1.json").read_text("utf-8"))
+    assert saved["previous_attempts"] == [
+        {"file": "j1_megszakadt_1.partial.json", "job_id": "old-1"},
+        {"file": "j1_onellenorzes_1.json", "job_id": "old-2"},
+    ]
+
+
+def test_a_rerun_does_not_overwrite_the_per_shot_data_of_an_earlier_attempt(
+    env: SimpleNamespace, forecast_text: dict[str, str]
+) -> None:
+    """A bukott önellenőrzésű blokk fájlját átnevezve a lövésenkénti adatát is meg kell őrizni."""
+    _place_forecast(env, forecast_text["J1"])
+    (env.data_dir / "j1_shots.npz").write_bytes(b"korabbi kiserlet")
+    with pytest.raises(RuntimeError, match="lövésenkénti"):
+        env.run()
+    assert env.calls.sampler == 0
+    assert (env.data_dir / "j1_shots.npz").read_bytes() == b"korabbi kiserlet"
 
 
 # --- zárt hurok nagy lövésszámmal (AC-12.2) -----------------------------------------------------

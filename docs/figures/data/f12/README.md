@@ -41,11 +41,14 @@ every block file (`job.execution_spans`).
 | `forecast/p0.json`, `forecast/j1.json` … | the model inputs of the block, **committed and pushed before the job was submitted**: the exact (noise-model) output distribution of every circuit before readout, the published calibration snapshot, the Hamiltonian ([schema](schema/forecast.schema.json)) |
 | `p0_shots.npz`, `j1_shots.npz` … | per-shot outcomes (NumPy `.npz`): arrays `c00` … `c16`, shape `(shots, 1)`, `uint8`, value = `2·bit(q1) + bit(q0)` |
 | `circuits/<sha256>.qasm3` | the executed circuits (transpiled to the device), OpenQASM 3, named by the SHA-256 of their text; blocks refer to them by that digest. From the series on, a QPY copy (`.qpy`) is stored as well |
+| `circuits/MANIFEST.json` | the frozen circuits of the series: which digest belongs to which circuit slot, taken from the pilot. A series block is only run if every circuit it builds is byte-identical to the pilot's |
+| `jN_megszakadt_K.partial.json`, `jN_onellenorzes_K.json` (+ `_shots.npz`) | only if it happened: a preserved earlier attempt of block *N* — a job that gave no result, or a block whose self-check failed — see [SCHEMA.md](SCHEMA.md), "Other files" |
 | `p0.log`, `j1.log` … | console log of the run |
 | `f12_counts.csv`, `f12_energies.csv`, `f12_calibration.csv`, `f12_hamiltonian.csv` | flat (tidy) tables of the same data, written by `scripts/export_f12_tidy.py` |
 | `schema/*.schema.json`, `SCHEMA.md` | machine-readable schema and field descriptions |
 | `FROZEN` (from the freeze on) | fingerprint of the frozen protocol; series blocks are only run with it |
 | `analysis.json` (after the series) | output of `scripts/analyze_heron_jit.py` |
+| `SERIES_ENDED.json` | only if the series ended before 24 blocks: the written declaration of the external reason — see [SCHEMA.md](SCHEMA.md), "Other files" |
 
 ## Conventions (needed to recompute anything)
 
@@ -57,7 +60,7 @@ every block file (`job.execution_spans`).
   from the X-basis circuit, `II` is 1. Total energy = electronic energy + `energy_offset_ha`. The reported error is
   `(total − full_ci_ha) × 1000`, in millihartree (mHa).
 - **Difference.** `delta_mha` = raw device error − model error. Equivalence margin: ±3.0 mHa.
-- **Times** are UTC (ISO 8601).
+- **Times** are UTC (ISO 8601). The `start`/`stop` of `job.execution_spans` are UTC as well, but written without a time-zone marker.
 
 ## Recomputing the raw energy from the CSV files
 
@@ -101,7 +104,10 @@ print(raw_error_mha("P0", "0.735"))  # 27.7297… mHa
 - Every block records the SHA-256 of its forecast file and the Git commit that contained it; the commit time precedes
   the `created` time of the job. The analysis refuses a forecast file whose digest no longer matches.
 - The pilot (`P0`) is **not** part of the confirmatory test; it was run before the protocol was frozen.
-- No block is excluded: every block whose job ran and whose data was saved is part of the results.
+- The number of blocks is fixed (24). An unfinished series has no verdict (`in_progress`); if the rule applied after
+  block 10 stops the series, the verdict is `not_demonstrable` whatever later blocks show.
+- No block is excluded: every block whose job ran and whose data was saved is part of the results. A job whose result did not reach the runner is **not** measured again: the block is completed from the finished job (`recovered` in the block file). The only repeated blocks are those whose job gave no result at the provider or whose self-check failed (a coding or assignment error, not a property of the device); their files are preserved and named in `previous_attempts`.
+- From the series on every block records what actually ran: the real Sampler options, the backend's default repetition delay, the software versions and the code commit (`execution_settings`, `software`), and enough of the published calibration to rebuild the noise model of the pair (`instructions` in the calibration snapshot).
 
 ## How to cite
 

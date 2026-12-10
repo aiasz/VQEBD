@@ -7,7 +7,14 @@ adaton tesztelve (K6, AC-12.3). A bemenet a blokkfájlok tartalma (``evaluation`
 (``scripts/analyze_heron_jit.py``).
 
 - :func:`h12` — a megerősítő kérdés a 8.1 szabálya szerint (a Fázis 11 H1-e: TOST, geometriánként
-  90%-os t-intervallum a ±δ sávban; mind → egyenértékű, kétharmad → részben);
+  90%-os t-intervallum a ±δ sávban; mind → egyenértékű, kétharmad → részben); ítélet csak a
+  teljes vagy a kimondottan lezárt sorozatból születik (7/6);
+- :func:`sensitivity` — az előre megnevezett érzékenységi vizsgálatok (másik saját modell,
+  négyes blokkátlagok, trend, robusztus helyzetbecslés, egy blokk elhagyása, páros–páratlan):
+  mind **leíró**, a H12 ítéletét egyik sem változtathatja meg;
+- :func:`paired_contrast`, :func:`calibration_homogeneity`, :func:`span_stratification` —
+  a modellek páros összevetése, a két saját kalibráló készlet egyezése, bontás a job belső
+  sorrendje szerint; :func:`ideal_distributions` — az ideális kapujú összehasonlító (MS-ideális);
 - :func:`interim_look` — az egyetlen közbenső pillantás a 10. blokk után, **csak a szórásra**;
 - :func:`add_derived_models` — a több blokkból számolható modellek (naiv jóslatok, MS-k, MS-fix);
 - :func:`readout_comparison` (F1), :func:`model_ladder` (F2), :func:`error_budget` (F3),
@@ -37,22 +44,37 @@ __all__ = [
     "AnalysisError",
     "add_derived_models",
     "bridge_comparison",
+    "calibration_homogeneity",
     "calibration_validity",
     "error_budget",
     "execution_order",
     "fresh_calibration_subset",
     "h12",
+    "hodges_lehmann",
+    "ideal_distributions",
     "interim_look",
     "lag_one_autocorrelation",
     "mirror_and_coherence",
     "model_ladder",
+    "paired_contrast",
     "readout_comparison",
+    "sensitivity",
     "shot_noise_mha",
+    "span_stratification",
     "variance_decomposition",
 ]
 
 MODEL_MATRIX: dict[str, str] = {"MS-előtte": "before", "MS-együtt": "pooled"}
 """A saját kalibrációs modellek mátrixa a blokk ``readout_matrices`` táblájában."""
+
+IDEAL_MODEL = "MS-ideális"
+"""Összehasonlító modell: a blokk saját összevont mátrixa a **zajmentes** eloszláson."""
+
+IDEAL_ENERGY_TOLERANCE_MHA = 1e-3
+"""Ennyire kell egyeznie az alapállapot energiájának a pont egzakt értékével (mHa)."""
+
+BATCH_SIZE = 4
+"""A blokkátlagos érzékenységi vizsgálat csoportmérete (24 blokkból 6 csoport)."""
 
 Block = Mapping[str, Any]
 
@@ -82,6 +104,7 @@ def _describe(values: Sequence[float], *, delta: float, confidence: float) -> di
         "ci_low": None,
         "ci_high": None,
         "equivalent": None,
+        "classification": None,
         "rmse": float(math.sqrt(float(np.mean(data**2)))) if n else None,
         "share_within_delta": float(np.mean(np.abs(data) <= delta)) if n else None,
         "max_abs": float(np.max(np.abs(data))) if n else None,
@@ -94,8 +117,39 @@ def _describe(values: Sequence[float], *, delta: float, confidence: float) -> di
             ci_low=tost.ci_low,
             ci_high=tost.ci_high,
             equivalent=tost.equivalent,
+            classification=_classification(
+                float(tost.ci_low), float(tost.ci_high), bool(tost.equivalent), delta
+            ),
         )
     return out
+
+
+def _classification(low: float, high: float, equivalent: bool, delta: float) -> str:
+    """Háromértékű leíró címke egy geometriára (az ítéletet nem változtatja meg).
+
+    ``equivalent``: az intervallum a ±δ sávban (ugyanaz a feltétel, mint a H12-ben);
+    ``not_equivalent``: az intervallum teljesen a sávon kívül — kimutatott eltérés;
+    ``inconclusive``: átlóg a sáv szélén — sem az egyezés, sem az eltérés nem igazolt.
+    """
+    if equivalent:
+        return "equivalent"
+    if low >= delta or high <= -delta:
+        return "not_equivalent"
+    return "inconclusive"
+
+
+def _require_geometries(blocks: Sequence[Block], model: str, bonds: Sequence[float] | None) -> None:
+    """Minden blokkban pontosan a protokoll geometriái szerepelnek-e (terv 8.1: mindhárom)."""
+    if bonds is None:
+        return
+    expected = {str(float(b)) for b in bonds}
+    for block in blocks:
+        present = set(_delta(block, model))
+        if present != expected:
+            raise AnalysisError(
+                f"a(z) {block['block']} blokk geometriái ({sorted(present)}) nem a protokoll "
+                f"geometriái ({sorted(expected)}) a(z) {model} modellnél — ítélet nem születhet"
+            )
 
 
 def _decision(per_geometry: Mapping[str, Mapping[str, Any]], delta: float) -> str:
@@ -125,16 +179,36 @@ def h12(
     planned: int,
     confidence: float = 0.90,
     minimum: int = 16,
+    stopped: bool = False,
+    ended: bool = False,
+    bonds: Sequence[float] | None = None,
 ) -> dict[str, Any]:
     """A megerősítő kérdés a terv 8.1 szabálya szerint, betű szerint.
 
     Geometriánként ``Δ = ⟨gép_nyers − modell⟩`` a sorozat blokkjain, 90%-os t-intervallummal.
     ``equivalent``: mindhárom intervallum a nyílt ``(−δ, +δ)`` sávban; ``partial``: a geometriák
-    kétharmadán; ``rejected``: egyébként. A tervezettnél több blokk nem számít bele; a
-    tervezettnél rövidebb sorozat csak ``minimum`` blokktól értékelhető (terv 7/6), különben
-    ``not_evaluable`` — a leíró számok ekkor is szerepelnek.
+    kétharmadán; ``rejected``: egyébként. A tervezettnél több blokk nem számít bele; a leíró
+    számok (``geometries``) akkor is szerepelnek, ha ítélet nem születik.
+
+    ``stopped``: a közbenső pillantás (:func:`interim_look`) megállította a sorozatot. Ekkor az
+    ítélet ``not_demonstrable`` („nem igazolható”, terv 7/3) — akkor is, ha a sorozat kiegészítő
+    blokkokkal folytatódott, és azok önmagukban más ítéletet adnának.
+
+    Ítélet csak **lezárt** sorozatból születik (terv 7/6): a tervezett blokkszám elérésekor,
+    vagy ha a sorozat végét külső okkal kimondták (``ended``) és legalább ``minimum`` blokk
+    megvan. A még futó sorozat ítélete ``in_progress`` — különben a sorozat akkor volna
+    lezárható, amikor éppen kedvezően áll; a kimondottan lezárt, de ``minimum``-nál rövidebb
+    sorozaté ``not_evaluable``. A geometriánkénti ``classification`` háromértékű leíró címke
+    (``equivalent`` / ``not_equivalent`` / ``inconclusive``), az ítéletbe nem számít bele.
+
+    ``bonds``: ha meg van adva, minden beszámító blokkban pontosan ezeknek a geometriáknak kell
+    szerepelniük (terv 8.1: mindhárom) — hiányzó vagy többletgeometriánál nincs ítélet.
+
+    Raises:
+        AnalysisError: Ha egy beszámító blokk geometriái nem a ``bonds`` geometriái.
     """
     used = list(blocks)[:planned]
+    _require_geometries(used, model, bonds)
     geometries = {
         bond: _describe(
             [float(_delta(b, model)[bond]) for b in used if bond in _delta(b, model)],
@@ -144,7 +218,13 @@ def h12(
         for bond in _geometries(used, model)
     }
     complete = len(used) >= planned
-    evaluable = bool(geometries) and (complete or len(used) >= minimum)
+    evaluable = bool(geometries) and (complete or (ended and len(used) >= minimum))
+    if stopped:
+        decision = "not_demonstrable"
+    elif not (complete or ended):
+        decision = "in_progress"
+    else:
+        decision = _decision(geometries, delta) if evaluable else "not_evaluable"
     return {
         "model": model,
         "delta_mha": delta,
@@ -152,8 +232,10 @@ def h12(
         "planned_blocks": planned,
         "blocks": [str(b["block"]) for b in used],
         "complete": complete,
+        "ended": ended,
         "evaluable": evaluable,
-        "decision": _decision(geometries, delta) if evaluable else "not_evaluable",
+        "stopped_by_interim_look": stopped,
+        "decision": decision,
         "geometries": geometries,
     }
 
@@ -167,6 +249,7 @@ def interim_look(
     delta: float = 3.0,
     confidence: float = 0.90,
     ucl_level: float = 0.80,
+    bonds: Sequence[float] | None = None,
 ) -> dict[str, Any]:
     """Az egyetlen közbenső pillantás (terv 7.): megállás **csak a szórás** alapján.
 
@@ -181,6 +264,7 @@ def interim_look(
     if len(blocks) < after:
         raise AnalysisError(f"a közbenső pillantáshoz {after} blokk kell, eddig {len(blocks)} van")
     first = list(blocks)[:after]
+    _require_geometries(first, model, bonds)
     dof = after - 1
     factor = math.sqrt(dof / float(stats.chi2.ppf(1.0 - ucl_level, dof)))
     quantile = float(stats.t.ppf(0.5 + confidence / 2.0, planned - 1))
@@ -240,7 +324,9 @@ def add_derived_models(
     - **MS-k** — a ``k`` blokkal korábbi saját mátrix a mostani blokk kiolvasás előtti
       eloszlásán (meddig érvényes egy saját kalibráció, F4);
     - **MS-fix** — a blokk saját mátrixa a ``reference`` előrejelzés rögzített kapu- és
-      koherenciarészével (érzékenység a közölt kapuadatokra).
+      koherenciarészével (érzékenység a közölt kapuadatokra);
+    - **MS-ideális** — a blokk saját mátrixa a zajmentes eloszláson (:func:`ideal_distributions`):
+      összehasonlító, amely megmutatja, mit tesz hozzá a modell kapu- és koherenciarésze.
 
     Args:
         blocks: A sorozat blokkjai időrendben, ``forecast_data``-val.
@@ -261,6 +347,10 @@ def add_derived_models(
             for point in forecast["points"]:
                 key = str(float(point["bond_length"]))
                 dist_z, dist_x = _distributions(forecast, point["bond_length"])
+                ideal_z, ideal_x = ideal_distributions(point)
+                extra.setdefault(IDEAL_MODEL, {})[key] = jit.model_error_mha(
+                    point, _matrix(block, matrix_key), ideal_z, ideal_x
+                )
                 for k in range(1, i + 1):
                     older = _matrix(out[i - k], matrix_key)
                     extra.setdefault(f"MS-{k}", {})[key] = jit.model_error_mha(
@@ -275,6 +365,54 @@ def add_derived_models(
             evaluation["models_mha"][name] = values
             evaluation["delta_mha"][name] = {g: raw[g] - v for g, v in values.items() if g in raw}
     return out
+
+
+_PAULI_MATRICES = {
+    "I": np.eye(2),
+    "X": np.array([[0.0, 1.0], [1.0, 0.0]]),
+    "Z": np.diag([1.0, -1.0]),
+}
+_HADAMARD = np.array([[1.0, 1.0], [1.0, -1.0]]) / math.sqrt(2.0)
+
+
+def ideal_distributions(point: Mapping[str, Any]) -> tuple[Any, Any]:
+    """A mérőáramkörök **zajmentes** kimeneti eloszlása a Z- és az X-bázisban.
+
+    A θ*-beli ansatz zaj nélkül a pont Hamilton-operátorának alapállapotát állítja elő, ezért
+    az eloszlás az alapállapotból számolható: a Z-bázisban ``|ψ|²``, az X-bázisban
+    ``|(H⊗H)ψ|²``. A konvenció a projekté: a címke jobb szélső betűje a 0. qubit, a kimenet
+    indexe ``2·b1 + b0``. Szabad paramétere nincs. (Teszt igazolja, hogy a valóban futtatott
+    mérőáramkörök zajmentes szimulációja ugyanezt adja.)
+
+    Raises:
+        AnalysisError: Ha az alapállapot elfajult, vagy az energiája nem egyezik a pont egzakt
+            értékével (:data:`IDEAL_ENERGY_TOLERANCE_MHA`) — ekkor az eloszlás nem a mért
+            állapoté volna.
+    """
+    labels = [str(label) for label in point["pauli_labels"]]
+    coeffs = [float(c) for c in point["pauli_coeffs"]]
+    hamiltonian = np.zeros((4, 4), dtype=np.float64)
+    for label, coeff in zip(labels, coeffs, strict=True):
+        if len(label) != 2 or any(letter not in _PAULI_MATRICES for letter in label):
+            raise AnalysisError(f"az alapállapot nem számolható: ismeretlen Pauli-tag ({label})")
+        hamiltonian += coeff * np.kron(_PAULI_MATRICES[label[0]], _PAULI_MATRICES[label[1]])
+    energies, states = np.linalg.eigh(hamiltonian)
+    if float(energies[1] - energies[0]) < 1e-9:
+        raise AnalysisError(
+            f"a(z) {point.get('bond_length')} Å-es pont alapállapota elfajult — a zajmentes "
+            "eloszlás nem egyértelmű"
+        )
+    ground = states[:, 0]
+    dist_z = np.asarray(ground**2, dtype=np.float64)
+    dist_x = np.asarray((np.kron(_HADAMARD, _HADAMARD) @ ground) ** 2, dtype=np.float64)
+    energy = jit.energy_from_distributions(labels, coeffs, dist_z, dist_x)
+    gap = float(jit.energy_error_mha(energy, point))
+    if abs(gap) > IDEAL_ENERGY_TOLERANCE_MHA:
+        raise AnalysisError(
+            f"a(z) {point.get('bond_length')} Å-es pont alapállapotának energiája {gap:+.4f} "
+            "mHa-rel tér el az egzakt értéktől — nem az alapállapot a mért állapot"
+        )
+    return dist_z, dist_x
 
 
 def model_ladder(
@@ -295,6 +433,355 @@ def model_ladder(
             for bond in _geometries(blocks, name)
         }
         for name in models
+    }
+
+
+# --- előre megnevezett érzékenységi vizsgálatok és összehasonlítók ------------------------------
+
+
+def _interval(values: Sequence[float], confidence: float) -> dict[str, Any]:
+    """Átlag és kétoldali t-intervallum; két pont alatt az intervallum ``None``."""
+    data = np.asarray(values, dtype=float)
+    n = int(data.size)
+    mean = float(data.mean()) if n else None
+    out: dict[str, Any] = {"n": n, "mean": mean, "ci_low": None, "ci_high": None, "dof": None}
+    if n >= 2 and mean is not None:
+        half = float(stats.t.ppf(0.5 + confidence / 2.0, n - 1)) * float(
+            data.std(ddof=1) / math.sqrt(n)
+        )
+        out.update(ci_low=mean - half, ci_high=mean + half, dof=n - 1)
+    return out
+
+
+def _within(low: float | None, high: float | None, delta: float) -> bool | None:
+    """A nyílt ``(−δ, +δ)`` sávban van-e az intervallum (a H12 konvenciója)."""
+    return None if low is None or high is None else bool(low > -delta and high < delta)
+
+
+def _block_number(block: Block, position: int) -> int:
+    label = str(block.get("block", ""))
+    return int(label[1:]) if label[:1] in ("J", "j") and label[1:].isdigit() else position + 1
+
+
+def _series_values(blocks: Sequence[Block], model: str, bond: str) -> list[tuple[int, str, float]]:
+    """A geometria eltérései: (blokkszám, blokknév, érték) a blokkok sorrendjében."""
+    return [
+        (_block_number(block, position), str(block["block"]), float(_delta(block, model)[bond]))
+        for position, block in enumerate(blocks)
+        if bond in _delta(block, model)
+    ]
+
+
+def paired_contrast(
+    blocks: Sequence[Block], *, model: str, others: Sequence[str], confidence: float = 0.90
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """A ``model`` páros összevetése más modellekkel: blokkonként ``|Δ(model)| − |Δ(másik)|``.
+
+    Negatív átlag: a ``model`` van közelebb a géphez. Geometriánként az átlag és a 90%-os
+    t-intervallum azokon a blokkokon, ahol mindkét modell értéke megvan (leíró).
+    """
+    out: dict[str, dict[str, dict[str, Any]]] = {}
+    for other in others:
+        rows: dict[str, dict[str, Any]] = {}
+        for bond in _geometries(blocks, model):
+            differences = [
+                abs(float(_delta(b, model)[bond])) - abs(float(_delta(b, other)[bond]))
+                for b in blocks
+                if bond in _delta(b, model) and bond in _delta(b, other)
+            ]
+            if differences:
+                rows[bond] = _interval(differences, confidence)
+        out[other] = rows
+    return out
+
+
+def _batch_means(
+    blocks: Sequence[Block], *, model: str, delta: float, confidence: float
+) -> dict[str, Any]:
+    """Egymást követő, :data:`BATCH_SIZE` blokkos csoportok átlagainak t-intervalluma.
+
+    A blokkok közti lassú sodródás (pozitív autokorreláció) a blokkonkénti t-intervallumot a
+    valóságosnál szűkebbé teszi; a csoportátlagok közt az összefüggés gyengébb. Csak teljes
+    csoportok számítanak, a maradék blokkokat a kimenet megnevezi.
+    """
+    batches = len(blocks) // BATCH_SIZE
+    kept = list(blocks)[: batches * BATCH_SIZE]
+    geometries: dict[str, dict[str, Any]] = {}
+    for bond in _geometries(kept, model):
+        values = [float(_delta(b, model)[bond]) for b in kept if bond in _delta(b, model)]
+        if len(values) != len(kept):
+            continue  # hiányos geometria: a csoportok nem volnának egyenlők
+        means = [
+            float(np.mean(values[i : i + BATCH_SIZE])) for i in range(0, len(values), BATCH_SIZE)
+        ]
+        summary = _interval(means, confidence)
+        geometries[bond] = {
+            "batch_means": means,
+            "mean": summary["mean"],
+            "ci_low": summary["ci_low"],
+            "ci_high": summary["ci_high"],
+            "dof": summary["dof"],
+            "within_delta": _within(summary["ci_low"], summary["ci_high"], delta),
+        }
+    return {
+        "batch_size": BATCH_SIZE,
+        "batches": batches,
+        "blocks_left_out": [str(b["block"]) for b in list(blocks)[batches * BATCH_SIZE :]],
+        "geometries": geometries,
+    }
+
+
+def _serial_dependence(blocks: Sequence[Block], *, model: str, confidence: float) -> dict[str, Any]:
+    """Elsőrendű autokorreláció és lineáris trend a blokkszám szerint, geometriánként."""
+    geometries: dict[str, dict[str, Any]] = {}
+    for bond in _geometries(blocks, model):
+        rows = _series_values(blocks, model, bond)
+        numbers = [float(r[0]) for r in rows]
+        values = [r[2] for r in rows]
+        entry: dict[str, Any] = {
+            "n": len(values),
+            "lag_one_autocorrelation": lag_one_autocorrelation(values),
+            "trend_slope_per_block": None,
+            "trend_ci_low": None,
+            "trend_ci_high": None,
+            "trend_excludes_zero": None,
+        }
+        if len(values) >= 3 and len(set(numbers)) >= 2:
+            fit = stats.linregress(numbers, values)
+            slope = float(fit.slope)
+            half = float(stats.t.ppf(0.5 + confidence / 2.0, len(values) - 2)) * float(fit.stderr)
+            entry.update(
+                trend_slope_per_block=slope,
+                trend_ci_low=slope - half,
+                trend_ci_high=slope + half,
+                trend_excludes_zero=bool(slope - half > 0.0 or slope + half < 0.0),
+            )
+        geometries[bond] = entry
+    return {"geometries": geometries}
+
+
+def _signed_rank_cdf(n: int) -> list[float]:
+    """A Wilcoxon-féle előjeles rangösszeg nulleloszlása: ``P(T ≤ k)``, ``k = 0 … n(n+1)/2``."""
+    counts = [1] + [0] * (n * (n + 1) // 2)
+    for rank in range(1, n + 1):
+        for total in range(len(counts) - 1, rank - 1, -1):
+            counts[total] += counts[total - rank]
+    cumulative: list[float] = []
+    running = 0
+    for count in counts:
+        running += count
+        cumulative.append(running / 2**n)
+    return cumulative
+
+
+def hodges_lehmann(values: Sequence[float], *, confidence: float = 0.90) -> dict[str, Any]:
+    """Hodges–Lehmann-becslés és eloszlásmentes, egzakt intervalluma (robusztus helyzetbecslés).
+
+    A becslés a Walsh-átlagok (``(xᵢ + xⱼ)/2``, ``i ≤ j``) mediánja; az intervallum a rendezett
+    Walsh-átlagok ``c + 1``-edik és ``M − c``-edik eleme, ahol ``c`` a legnagyobb egész, amelyre
+    az előjeles rangösszeg nulleloszlásában ``P(T ≤ c) ≤ (1 − confidence)/2``. A tényleges
+    lefedés (``achieved_confidence``) ezért legalább a kért szint. Szimmetrikus eloszlást
+    feltételez, normalitást nem; egy-egy kiugró blokk alig mozdítja el. Ha a minta ehhez a
+    szinthez túl kicsi, az intervallum ``None``.
+    """
+    data = [float(v) for v in values]
+    n = len(data)
+    out: dict[str, Any] = {
+        "n": n,
+        "estimate": None,
+        "ci_low": None,
+        "ci_high": None,
+        "achieved_confidence": None,
+    }
+    if n == 0:
+        return out
+    walsh = sorted((data[i] + data[j]) / 2.0 for i in range(n) for j in range(i, n))
+    out["estimate"] = float(np.median(walsh))
+    cumulative = _signed_rank_cdf(n)
+    tail = (1.0 - confidence) / 2.0
+    allowed = [k for k, p in enumerate(cumulative) if p <= tail + 1e-12]
+    if allowed and 2 * max(allowed) < len(walsh) - 1:
+        cut = max(allowed)
+        out.update(
+            ci_low=walsh[cut],
+            ci_high=walsh[len(walsh) - 1 - cut],
+            achieved_confidence=1.0 - 2.0 * cumulative[cut],
+        )
+    return out
+
+
+def _robust_location(
+    blocks: Sequence[Block], *, model: str, delta: float, confidence: float
+) -> dict[str, Any]:
+    geometries: dict[str, dict[str, Any]] = {}
+    for bond in _geometries(blocks, model):
+        values = [r[2] for r in _series_values(blocks, model, bond)]
+        result = hodges_lehmann(values, confidence=confidence)
+        geometries[bond] = {
+            "n": result["n"],
+            "hodges_lehmann": result["estimate"],
+            "ci_low": result["ci_low"],
+            "ci_high": result["ci_high"],
+            "achieved_confidence": result["achieved_confidence"],
+            "within_delta": _within(result["ci_low"], result["ci_high"], delta),
+        }
+    return {"geometries": geometries}
+
+
+def _rule_decision(
+    blocks: Sequence[Block], *, model: str, delta: float, confidence: float
+) -> tuple[str | None, dict[str, dict[str, Any]]]:
+    """A 8.1 szabálya a megadott blokkokon, a lezártságtól függetlenül (csak leíró célra)."""
+    geometries = {
+        bond: _describe(
+            [r[2] for r in _series_values(blocks, model, bond)], delta=delta, confidence=confidence
+        )
+        for bond in _geometries(blocks, model)
+    }
+    usable = bool(geometries) and all(g["n"] >= 2 for g in geometries.values())
+    return (_decision(geometries, delta) if usable else None), geometries
+
+
+def _leave_one_out(
+    blocks: Sequence[Block], *, model: str, delta: float, confidence: float
+) -> dict[str, Any]:
+    """Mennyire függ az eredmény egyetlen blokktól: a szabály minden blokk elhagyásával újra.
+
+    ``rule_decision``: a 8.1 szabálya az összes megadott blokkon (a sorozat lezártságától
+    függetlenül — ez nem a H12 ítélete); ``decision_changes``: azok a blokkok, amelyek
+    elhagyásával a szabály mást adna. Geometriánként az intervallumvégek szélső értékei.
+    """
+    full, _ = _rule_decision(blocks, model=model, delta=delta, confidence=confidence)
+    lows: dict[str, list[float]] = {}
+    highs: dict[str, list[float]] = {}
+    inside: dict[str, list[bool]] = {}
+    changes: list[dict[str, str]] = []
+    if len(blocks) >= 3:
+        for index, block in enumerate(blocks):
+            rest = [b for position, b in enumerate(blocks) if position != index]
+            decision, geometries = _rule_decision(
+                rest, model=model, delta=delta, confidence=confidence
+            )
+            for bond, summary in geometries.items():
+                if summary["ci_low"] is None:
+                    continue
+                lows.setdefault(bond, []).append(float(summary["ci_low"]))
+                highs.setdefault(bond, []).append(float(summary["ci_high"]))
+                inside.setdefault(bond, []).append(bool(summary["equivalent"]))
+            if decision is not None and full is not None and decision != full:
+                changes.append({"block": str(block["block"]), "decision": decision})
+    return {
+        "rule_decision": full,
+        "decision_changes": changes,
+        "geometries": {
+            bond: {
+                "ci_low_min": min(lows[bond]),
+                "ci_high_max": max(highs[bond]),
+                "always_within_delta": all(inside[bond]),
+            }
+            for bond in lows
+        },
+    }
+
+
+def _odd_even(blocks: Sequence[Block], *, model: str, confidence: float) -> dict[str, Any]:
+    """A páratlan és a páros sorszámú blokkok átlagának különbsége, Welch-intervallummal.
+
+    A geometriák sorrendje a blokk párossága szerint váltakozik; ha ez számítana, itt látszana.
+    """
+    geometries: dict[str, dict[str, Any]] = {}
+    for bond in _geometries(blocks, model):
+        rows = _series_values(blocks, model, bond)
+        odd = np.array([r[2] for r in rows if r[0] % 2 == 1], dtype=float)
+        even = np.array([r[2] for r in rows if r[0] % 2 == 0], dtype=float)
+        entry: dict[str, Any] = {
+            "n_odd": int(odd.size),
+            "n_even": int(even.size),
+            "difference": None,
+            "ci_low": None,
+            "ci_high": None,
+            "dof": None,
+        }
+        if odd.size and even.size:
+            difference = float(odd.mean() - even.mean())
+            entry["difference"] = difference
+            if odd.size >= 2 and even.size >= 2:
+                part_odd = float(odd.var(ddof=1)) / odd.size
+                part_even = float(even.var(ddof=1)) / even.size
+                total = part_odd + part_even
+                if total > 0.0:
+                    dof = total**2 / (part_odd**2 / (odd.size - 1) + part_even**2 / (even.size - 1))
+                    half = float(stats.t.ppf(0.5 + confidence / 2.0, dof)) * math.sqrt(total)
+                    entry.update(ci_low=difference - half, ci_high=difference + half, dof=dof)
+                else:
+                    entry.update(ci_low=difference, ci_high=difference)
+        geometries[bond] = entry
+    return {"geometries": geometries}
+
+
+def sensitivity(
+    blocks: Sequence[Block],
+    *,
+    model: str,
+    alternative: str,
+    delta: float,
+    planned: int,
+    confidence: float = 0.90,
+    minimum: int = 16,
+    stopped: bool = False,
+    ended: bool = False,
+    bonds: Sequence[float] | None = None,
+) -> dict[str, Any]:
+    """Az előre megnevezett érzékenységi vizsgálatok — mind leíró, ítéletet egyik sem ad.
+
+    A H12 ítélete kizárólag a :func:`h12` kimenete a ``model`` modellel; az itt közölt számok
+    azt mutatják meg, mennyire függ az eredmény a szabály feltevéseitől. A tervezettnél több
+    blokk itt sem számít.
+
+    - ``alternative_model`` — ugyanaz a szabály a másik saját kalibrációs modellel
+      (``alternative``); ``concordant``: a két modell ugyanazt adja-e;
+    - ``batch_means`` — négyes blokkátlagok t-intervalluma (a blokkok közti összefüggés ellen);
+    - ``serial_dependence`` — elsőrendű autokorreláció és lineáris trend;
+    - ``robust_location`` — Hodges–Lehmann-becslés egzakt, eloszlásmentes intervallummal;
+    - ``leave_one_out`` — függ-e az eredmény egyetlen blokktól;
+    - ``odd_even`` — a páratlan és a páros sorszámú blokkok különbsége.
+    """
+    used = list(blocks)[:planned]
+    primary = h12(
+        blocks,
+        model=model,
+        delta=delta,
+        planned=planned,
+        confidence=confidence,
+        minimum=minimum,
+        stopped=stopped,
+        ended=ended,
+        bonds=bonds,
+    )
+    other = h12(
+        blocks,
+        model=alternative,
+        delta=delta,
+        planned=planned,
+        confidence=confidence,
+        minimum=minimum,
+        stopped=stopped,
+        ended=ended,
+        bonds=bonds,
+    )
+    return {
+        "alternative_model": {
+            "model": alternative,
+            "primary_model": model,
+            "primary_decision": primary["decision"],
+            "concordant": bool(primary["decision"] == other["decision"]),
+            "h12": other,
+        },
+        "batch_means": _batch_means(used, model=model, delta=delta, confidence=confidence),
+        "serial_dependence": _serial_dependence(used, model=model, confidence=confidence),
+        "robust_location": _robust_location(used, model=model, delta=delta, confidence=confidence),
+        "leave_one_out": _leave_one_out(used, model=model, delta=delta, confidence=confidence),
+        "odd_even": _odd_even(used, model=model, confidence=confidence),
     }
 
 
@@ -376,6 +863,117 @@ def calibration_validity(blocks: Sequence[Block], *, matrix_key: str = "pooled")
     return {"within_job": within, "by_lag": by_lag}
 
 
+def _calibration_tables(block: Block) -> dict[str, dict[int, dict[str, int]]]:
+    """A két saját kalibráló készlet gyakoriságai: szerep → előkészített állapot → gyakoriságok."""
+    tables: dict[str, dict[int, dict[str, int]]] = {"cal_before": {}, "cal_after": {}}
+    for entry, measured in zip(block["forecast_data"]["circuits"], block["circuits"], strict=True):
+        role = str(entry["role"])
+        if role not in tables:
+            continue
+        prepared = entry.get("prepared_state")
+        state = len(tables[role]) if prepared is None else int(prepared)
+        tables[role][state] = {str(k): int(v) for k, v in measured["counts"].items()}
+    return tables
+
+
+def _homogeneity(before: Mapping[str, int], after: Mapping[str, int]) -> dict[str, Any]:
+    """Két gyakoriságtábla χ²-homogenitáspróbája; a mindkettőben üres kimenetek kimaradnak."""
+    keys = sorted(k for k in set(before) | set(after) if before.get(k, 0) + after.get(k, 0) > 0)
+    table = np.array(
+        [[before.get(k, 0) for k in keys], [after.get(k, 0) for k in keys]], dtype=float
+    )
+    if len(keys) < 2 or float(table.sum(axis=1).min()) <= 0.0:
+        return {"chi2": 0.0, "dof": 0, "min_expected_count": None}
+    expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / table.sum()
+    return {
+        "chi2": float(((table - expected) ** 2 / expected).sum()),
+        "dof": len(keys) - 1,
+        "min_expected_count": float(expected.min()),
+    }
+
+
+def calibration_homogeneity(blocks: Sequence[Block]) -> dict[str, Any]:
+    """F4: egyezik-e a job két saját kalibráló készlete (``cal_before`` ↔ ``cal_after``).
+
+    Blokkonként a négy előkészített állapot χ²-homogenitáspróbájának összege (``chi2``, ``dof``,
+    ``p_value``), előkészített állapotonként is; a ``min_expected_count`` jelzi, ha a
+    χ²-közelítés kis várt gyakoriságok miatt durva. A ``model_mha`` megmutatja, mennyit számít
+    a választás: a modell értéke geometriánként csak az egyik, csak a másik készlet mátrixával
+    és az összevonttal. A ``series`` a blokkok χ²-ének és szabadsági fokainak összege.
+    """
+    rows: list[dict[str, Any]] = []
+    for block in blocks:
+        tables = _calibration_tables(block)
+        states = sorted(set(tables["cal_before"]) & set(tables["cal_after"]))
+        per_state = [
+            {"prepared_state": s, **_homogeneity(tables["cal_before"][s], tables["cal_after"][s])}
+            for s in states
+        ]
+        chi2 = float(sum(s["chi2"] for s in per_state))
+        dof = int(sum(s["dof"] for s in per_state))
+        expected = [
+            s["min_expected_count"] for s in per_state if s["min_expected_count"] is not None
+        ]
+        forecast = block["forecast_data"]
+        model: dict[str, dict[str, float]] = {}
+        for point in forecast["points"]:
+            dist_z, dist_x = _distributions(forecast, point["bond_length"])
+            model[str(float(point["bond_length"]))] = {
+                key: float(jit.model_error_mha(point, _matrix(block, key), dist_z, dist_x))
+                for key in ("before", "after", "pooled")
+            }
+        rows.append(
+            {
+                "block": str(block["block"]),
+                "chi2": chi2,
+                "dof": dof,
+                "p_value": float(stats.chi2.sf(chi2, dof)) if dof else None,
+                "min_expected_count": min(expected) if expected else None,
+                "per_prepared_state": per_state,
+                "model_mha": model,
+            }
+        )
+    total = float(sum(r["chi2"] for r in rows))
+    total_dof = int(sum(r["dof"] for r in rows))
+    return {
+        "blocks": rows,
+        "series": {
+            "chi2": total,
+            "dof": total_dof,
+            "p_value": float(stats.chi2.sf(total, total_dof)) if total_dof else None,
+        },
+    }
+
+
+def span_stratification(
+    blocks: Sequence[Block], *, model: str, delta: float, confidence: float = 0.90
+) -> dict[str, dict[str, Any]]:
+    """A gép − modell eltérés leírása a job belső futási sorrendje szerint bontva.
+
+    ``shared``: a kalibráló készlet a H₂-méréssel egy végrehajtási szakaszban futott;
+    ``separate``: külön szakaszban; ``unknown``: a szolgáltató nem adott szakaszadatot
+    (:func:`execution_order`).
+    """
+    groups: dict[str, list[Block]] = {"shared": [], "separate": [], "unknown": []}
+    for block, row in zip(blocks, execution_order(blocks), strict=True):
+        shared = row["cal_before_shares_span_with_h2"]
+        groups["unknown" if shared is None else ("shared" if shared else "separate")].append(block)
+    return {
+        name: {
+            "blocks": [str(b["block"]) for b in members],
+            "geometries": {
+                bond: _describe(
+                    [float(_delta(b, model)[bond]) for b in members if bond in _delta(b, model)],
+                    delta=delta,
+                    confidence=confidence,
+                )
+                for bond in _geometries(members, model)
+            },
+        }
+        for name, members in groups.items()
+    }
+
+
 # --- szórás-felbontás (F6) ----------------------------------------------------------------------
 
 
@@ -449,13 +1047,23 @@ def _calibration_noise_mha(
 
 
 def variance_decomposition(
-    blocks: Sequence[Block], *, model: str, draws: int = 200, seed: int = 20261209
+    blocks: Sequence[Block],
+    *,
+    model: str,
+    draws: int = 200,
+    seed: int = 20261209,
+    delta: float | None = None,
 ) -> dict[str, dict[str, Any]]:
     """F6: a gép − modell eltérés szórásának felbontása geometriánként.
 
     ``sd_observed``: a blokkok közti szórás; ``shot_noise_sd``: a H₂-mérés lövészaja;
     ``calibration_noise_sd``: a saját mátrix mintavételi zaja a modellben; ``excess_sd``: ami
     ezeken felül marad (a blokkok közti valódi eltérés); ``autocorrelation``: elsőrendű.
+
+    ``delta`` megadásával ``perfect_model_share_within_delta`` is szerepel: a blokkok mekkora
+    hányada esne a ±δ sávba egy **tökéletes** modellnél, pusztán a lövés- és a kalibrációs zaj
+    miatt (normális közelítés a fenti két szórással) — a ténylegesen sávba eső blokkok arányát
+    ehhez kell mérni, nem a 100%-hoz.
     """
     matrix_key = MODEL_MATRIX.get(model, "before")
     out: dict[str, dict[str, Any]] = {}
@@ -495,6 +1103,12 @@ def variance_decomposition(
             "excess_sd": excess,
             "autocorrelation": lag_one_autocorrelation(deltas),
         }
+        if delta is not None:
+            share = None
+            if shot_sd is not None and calibration_sd is not None:
+                noise = math.hypot(shot_sd, calibration_sd)
+                share = 2.0 * float(stats.norm.cdf(delta / noise)) - 1.0 if noise > 0.0 else 1.0
+            out[bond]["perfect_model_share_within_delta"] = share
     return out
 
 

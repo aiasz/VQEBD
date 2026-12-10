@@ -577,6 +577,10 @@ def readout_snapshot(
     Qubitenként hozzáadja: ``measure_error`` (a ``target`` szimmetrikus kiolvasási hibája — ezt
     használja az Aer ``from_backend`` modellje), ``prob_meas1_prep0`` (0 előkészítve, 1 mérve),
     ``prob_meas0_prep1``, ``readout_length_s`` és a kiolvasási adat időbélyege.
+
+    Az ``instructions`` a ``target`` minden olyan utasítását felsorolja, amely csak a megadott
+    qubiteken hat (név, qubitek, hiba, időtartam): a qubitenkénti T1/T2-vel és a ``dt_s``-sel
+    együtt ebből a szolgáltató megkérdezése nélkül újraépíthető a pár zajmodellje (terv 5.6).
     """
     from vqebd.heron_model import calibration_snapshot
 
@@ -594,7 +598,29 @@ def readout_snapshot(
         data["readout_length_s"] = float(length)
         data["readout_calibrated"] = stamp.isoformat() if stamp is not None else None
     snapshot["dt_s"] = float(target.dt)
+    snapshot["instructions"] = _pair_instructions(target, snapshot["physical_qubits"])
     return snapshot
+
+
+def _pair_instructions(target: Any, physical_qubits: Sequence[int]) -> list[dict[str, Any]]:
+    """A ``target`` azon utasításai, amelyek csak a megadott qubiteken hatnak, rendezve."""
+    pair = {int(q) for q in physical_qubits}
+    entries: list[dict[str, Any]] = []
+    for name in sorted(target.operation_names):
+        for qargs, properties in target[name].items():
+            if qargs is None or not {int(q) for q in qargs} <= pair:
+                continue
+            error = None if properties is None else properties.error
+            duration = None if properties is None else properties.duration
+            entries.append(
+                {
+                    "name": str(name),
+                    "qubits": [int(q) for q in qargs],
+                    "error": None if error is None else float(error),
+                    "duration_s": None if duration is None else float(duration),
+                }
+            )
+    return sorted(entries, key=lambda entry: (entry["name"], entry["qubits"]))
 
 
 # --- előrejelzés és kiértékelés (terv 8.2) ------------------------------------------------------
